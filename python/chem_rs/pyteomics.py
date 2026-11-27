@@ -375,44 +375,9 @@ def _pf_ok(seq):
 
 
 def fragment_series_batch(peptides, ion_types=('b', 'y'), maxcharge=1, aa_mass=None, mass_data=None, ion_comp=None):
-    """``[fragment_series(p, ...) for p in peptides]``."""
-    peps = list(peptides)
-    one = lambda p: _up["fragment_series"](p, ion_types, maxcharge, aa_mass, mass_data, ion_comp)  # noqa: E731
-    if not all(type(i) is str and i in _pf.std_ion_comp for i in ion_types) or type(maxcharge) is not int:
-        return [one(p) for p in peps]
-    fast = [i for i, p in enumerate(peps) if _pf_ok(p)]
-    fseqs = [peps[i] for i in fast]
-    aa = [None] * 128
-    for c, v in _pf.std_aa_mass.items():
-        if len(c) == 1 and c.isascii() and type(v) is float:
-            aa[ord(c)] = v
-    aa[ord('X')] = 0.0  # skipped by the kernel
-    cc = _mm._nist_mass[_mm.PROTON][0][0]
-    outs = [None] * len(peps)
-    for j in range(len(peps)):
-        outs[j] = {}
-    ladders = {}
-    for ion in ion_types:
-        if ion in ladders:
-            continue
-        reverse = ion[0] in 'xyz'
-        mass = 0
-        mass += _pf.std_ion_comp[ion].mass(absolute=False)
-        mass += _pf._WATER_MASS
-        ladders[ion] = _rs.fragments_batch(fseqs, aa, float(mass), reverse)
-    fast_pos = {i: k for k, i in enumerate(fast)}
-    for j, p in enumerate(peps):
-        if j not in fast_pos or any(ladders[ion][fast_pos[j]] is None for ion in ladders):
-            outs[j] = one(p)
-            continue
-        out = outs[j]
-        for ion in ion_types:
-            masses = ladders[ion][fast_pos[j]]
-            for charge in range(1, maxcharge + 1):
-                mz = (masses + (charge * cc)) / abs(charge)
-                names = [_mm._ion_name(ion, i + 1, charge) for i in range(len(mz))]
-                out.setdefault(ion, {}).update(dict(zip(names, mz)))
-    return outs
+    """``[fragment_series(p, ...) for p in peptides]`` (building the result dicts dominates, so this is a loop
+    over the drop-in)."""
+    return [fragment_series(p, ion_types, maxcharge, aa_mass, mass_data, ion_comp) for p in peptides]
 
 
 _names = {}

@@ -1,7 +1,7 @@
 # chem-rs
 
-**Rust acceleration for the Python chemistry stack: formulas, SMILES/SELFIES, and (in later batches) spectra, quantum-chemistry tooling, materials and biomolecules.**<br>
-**为 Python 化学生态提供 Rust 加速：化学式、SMILES/SELFIES，后续批次覆盖谱学、量化工具、材料与生物大分子。**
+**Rust acceleration for the Python chemistry stack: formulas, SMILES/SELFIES, mass spectrometry, NMR and spectroscopy, electrochemistry, and (in later batches) quantum-chemistry tooling, materials and biomolecules.**<br>
+**为 Python 化学生态提供 Rust 加速：化学式、SMILES/SELFIES、质谱、核磁与光谱、电化学，后续批次覆盖量化工具、材料与生物大分子。**
 
 [English](#english) · [中文](#中文)
 
@@ -37,6 +37,34 @@ Every module also has `install()` / `uninstall()` (where it makes sense), which 
 that code built on it gets faster too: for example `chem_rs.pyvalem.install()` speeds up PyValem's `Reaction` and
 `StatefulSpecies`, and `chem_rs.chemlib.install()` speeds up `Reaction.balance()` and `Combustion`.
 
+### Batch 2 coverage: mass spectrometry, NMR and spectroscopy, electrochemistry
+
+| Upstream (version tested) | Python module | What runs in Rust | Exactness | Upstream licence |
+|---|---|---|---|---|
+| [matchms](https://github.com/matchms/matchms) 1.0 | `chem_rs.matchms` | `CosineGreedy` and `ModifiedCosineGreedy`: peak matching, mergesort tie order and greedy assignment; `matrix()` runs all pairs on all cores (symmetric case computes half) | matches identical; scores to 1e-12 (upstream uses numba `fastmath`) | Apache-2.0 |
+| [nmrsim](https://github.com/sametz/nmrsim) 0.7.1 | `chem_rs.nmrsim` | second-order spin Hamiltonian built directly per total-F*z* block and diagonalised per block (cyclic Jacobi), transitions from the block eigenvectors | to 1e-9; with degenerate levels the spectrum agrees to round-off, while the split into coincident lines is basis-dependent for nmrsim too | MIT |
+| [Pyteomics](https://github.com/levitsky/pyteomics) 5.0 | `chem_rs.pyteomics` | plain-sequence `Composition`, `calculate_mass` (mono/average, ions, charge carriers), `fast_mass`, `fast_mass2`, `fragment_series`, `electrochem.charge`/`pI`, `achrom.calculate_RT` | **bit-identical**: dict order, CPython's compensated `sum()` and every `+=` are reproduced; modX, ProForma and unusual inputs go to Pyteomics | Apache-2.0 |
+| [chemotools](https://github.com/paucablop/chemotools) 0.5 | `chem_rs.chemotools` | `AsLs`, `AirPls`, `ArPls` (and `WhittakerSmooth`): pentadiagonal Cholesky in LAPACK `dpbtf2` order, NumPy pairwise sums for the stopping tests, all spectra in parallel | to round-off (1e-8 of scale); the Rust solve is as accurate as LAPACK's | MIT |
+| [impedance.py](https://github.com/ECSHackWeek/impedance.py) 1.7 | `chem_rs.impedance` | the circuit is parsed once instead of being written out with every frequency and `eval`-ed per objective call; `simulate()` evaluates many parameter sets in Rust | drop-in **bit-identical** (same fits); `simulate()` to 1e-12 | MIT |
+| [pymzML](https://github.com/pymzml/pymzML) 2.7 | `chem_rs.pymzml`, `chem_rs.numpress` | MS-Numpress linear / pic / slof codec with the `pynumpress` API, byte-compatible with the reference `MSNumpress.cpp` | identical to pymzML's own decoder where that works | MIT (format: Apache-2.0) |
+
+pymzML needs the optional Cython package `pynumpress` for numpress-compressed files: its pure-Python fallback is
+called with a different signature and fails (its `decode_pic` also drops zero runs). `chem_rs.pymzml.install()`
+plugs the Rust codec in, so those files read correctly without a compiler.
+
+**Not ported, and why.** These libraries were profiled; their time is already spent in compiled code or in I/O,
+so a Rust port would not pay back:
+
+| Library | Where the time goes | Verdict |
+|---|---|---|
+| spectrum_utils 0.5 | numba-compiled peak processing; annotation goes through Pyteomics ProForma | already compiled; mass parts benefit from `chem_rs.pyteomics.install()` |
+| nmrglue 0.12 | NumPy FFT/phase/baseline routines; file readers are `numpy.fromfile` | already vectorised |
+| lmfit 1.3 | SciPy optimisers; the objective is user code | nothing to port in lmfit itself (use the Rust models, e.g. `chem_rs.impedance.simulate`) |
+| brukeropus 1.4 | a few `struct.unpack` calls per block, data arrays via NumPy | file reads are already milliseconds |
+| galvani 0.5 (GPL-3) | NumPy structured-dtype reads of BioLogic/Arbin files | already vectorised; would go in the separate GPL wheel |
+| RamPy 0.6 (GPL-2) | SciPy sparse baselines (`als`, `arPLS`, `drPLS`) | candidate for the separate GPL wheel, reusing the chemotools Whittaker kernel |
+| cellpy, BEEP | pandas group-bys over cycler data | pandas-bound; no single hot loop |
+
 ### Additions beyond a straight port
 
 | Module | New | Notes |
@@ -47,10 +75,15 @@ that code built on it gets faster too: for example `chem_rs.pyvalem.install()` s
 | `chemlib` | `batch_molar_mass` | summed in chemlib's own atom order, so values match bit for bit |
 | `mendeleev` | cached `element()`, `properties(ids, columns)` | a DataFrame of many elements × many columns in one call |
 | `pint` | `converter(src, dst)` | a callable for hot loops, identical to `Quantity(x, src).to(dst).magnitude` |
+| `matchms` | multi-core `matrix()` | all-vs-all similarity for spectral libraries |
+| `nmrsim` | `qm_spinsystem_batch` | many spin systems in parallel |
+| `pyteomics` | `calculate_mass_batch`, `fast_mass_batch`, `fast_mass2_batch`, `pI_batch`, `charge_batch`, `calculate_RT_batch` | NumPy arrays for whole digests, bit-identical to the per-peptide calls |
+| `impedance` | `simulate(circuit, parameter_sets, f)` | thousands of parameter sets per call (sweeps, Monte-Carlo error propagation) |
+| `numpress` | encoders and decoders | write and read MS-Numpress without a C compiler |
 
 ### Validation
 
-`tests/` (521 test cases) runs the installed upstream library and chem-rs on the same inputs and compares the
+`tests/` (724 test cases) runs the installed upstream library and chem-rs on the same inputs and compares the
 **complete observable result**: values, value types, key order, object identity where upstream shares objects,
 exception types and messages, and log records.
 
@@ -64,6 +97,12 @@ exception types and messages, and log records.
 | chemlib | 10,000 fuzzed formulas, including newline and Unicode cases | parse result and key order; every `Element` attribute; molar mass bits |
 | PySMILES | the RDKit corpus (3,528 SMILES), 2,400 randomly damaged SMILES (strict and non-strict, with logged warnings), 200 random graphs with arbitrary node keys | every node and edge attribute with its type, adjacency order, graph attributes, exceptions and log messages |
 | mendeleev, Pint | all elements' main columns; 10 unit pairs incl. offset units | values (exact), errors |
+| matchms | random and grid-aligned spectra (ties, near-tolerance peaks), 5 parameter sets | match counts (exact), scores (1e-12) |
+| nmrsim | random 1–7-spin systems (symmetric, asymmetric, with diagonal J), degenerate A2 / A3X2 / ABX | peak lists (1e-9); spectra of degenerate systems |
+| Pyteomics | ~5,000 random and damaged peptides incl. B/J/O/U/X/Z, custom `aa_comp` (SILAC, carbamidomethyl), 6 pK tables, 7 RC tables, ion types, charge carriers | `repr` and type of every result, warnings, exceptions |
+| chemotools | synthetic Raman-like spectra, 9 parameter sets, tiny widths, sparse solver, `n_jobs` | corrected spectra and warm-start weights; sklearn `get_params`/`clone` |
+| impedance.py | 9 circuits with all built-in elements, constants, custom elements, bad inputs | evaluations and fits (bit-identical), `simulate` (1e-12) |
+| MS-Numpress | round trips, pymzML's reference decoder, corrupt input, an end-to-end numpress mzML read through pymzML | values and errors |
 
 ### Benchmarks
 
@@ -71,23 +110,42 @@ Same inputs for both sides; upstream called the way its documentation shows. "Ba
 machine (x86_64 cloud VM, Python 3.13). Minimum of 3 rounds. Reproduce with `python bench/run_benchmarks.py`;
 raw numbers in [`bench/RESULTS.md`](bench/RESULTS.md).
 
-| Library | Case | Size | Upstream | chem-rs (drop-in) | chem-rs batch | Speed-up | Speed-up, batch |
+| Library | Case | Size | Upstream | chem-rs (drop-in) | chem-rs batch (all cores) | Speed-up | Speed-up, batch |
 |---|---|---|---:|---:|---:|---:|---:|
-| SELFIES | encoder | 1,000 SMILES | 192 ms | 5.54 ms | 2.26 ms | 35× | 85× |
-| SELFIES | decoder | 1,000 SELFIES | 164 ms | 6.00 ms | 1.94 ms | 27× | 84× |
-| molmass | `Formula(f).mass` | 998 formulas | 21.8 ms | 3.53 ms | 1.14 ms | 6× | 19× |
-| molmass | isotope spectrum of C₁₀₀H₂₀₂ | 1 formula | 917 µs | 26.6 µs | – | 34× | – |
-| periodictable | `formula(f)` | 998 formulas | 320 ms | 9.18 ms | – | 35× | – |
-| chemformula | `ChemFormula(f).formula_weight` | 998 formulas | 429 ms | 5.20 ms | – | 82× | – |
-| PyValem | `Formula(f)` | 998 formulas | 343 ms | 5.53 ms | 4.52 ms | 62× | 76× |
-| chemlib | `Compound(f).molar_mass()` | 50 formulas | 1.60 s | 3.09 ms | 143 µs | 518× | 11,203× |
-| PySMILES | `read_smiles` | 500 SMILES | 1.23 s | 196 ms | – | 6× | – |
-| Pint | scalar kJ/mol → kcal/mol | 10,000 values | 915 ms | 422 µs | – | 2,169× | – |
-| mendeleev | `element(sym)` after the first call | 5 elements | 543 ms | 1.06 µs | – | cache hit | – |
+| selfies | encoder | 1,000 SMILES | 197 ms | 7.12 ms | 2.22 ms | 28× | 88× |
+| selfies | decoder | 1,000 SELFIES | 167 ms | 6.2 ms | 1.97 ms | 27× | 85× |
+| molmass | Formula(f).mass | 998 formulas | 28.4 ms | 4.99 ms | 1.34 ms | 6× | 21× |
+| molmass | isotope spectrum C100H202 | 1 formula | 1.08 ms | 35.2 µs | – | 31× | – |
+| periodictable | formula(f) | 998 formulas | 300 ms | 9.71 ms | – | 31× | – |
+| chemformula | ChemFormula(f).formula_weight | 998 formulas | 414 ms | 4.95 ms | – | 84× | – |
+| PyValem | Formula(f) | 998 formulas | 317 ms | 5.49 ms | 4.55 ms | 58× | 70× |
+| chemlib | Compound(f).molar_mass() | 50 formulas | 2.48 s | 2.82 ms | 145 µs | 879× | 17,125× |
+| mendeleev | element(sym), repeated | 5 elements | 516 ms | 1.24 µs | – | 417,500× | – |
+| Pint | scalar kJ/mol → kcal/mol | 10,000 values | 845 ms | 387 µs | – | 2,182× | – |
+| PySMILES | read_smiles | 500 SMILES | 1.27 s | 193 ms | – | 7× | – |
+| matchms | CosineGreedy all-vs-all | 300 × 300 spectra | 3.63 s | 17.5 ms | – | 207× | – |
+| matchms | ModifiedCosineGreedy all-vs-all | 300 × 300 spectra | 3.78 s | 22 ms | – | 172× | – |
+| nmrsim | qm_spinsystem (dense) | 6 spins | 5.47 ms | 560 µs | – | 10× | – |
+| nmrsim | qm_spinsystem (dense) | 8 spins | 182 ms | 7.8 ms | – | 23× | – |
+| Pyteomics | calculate_mass(sequence=p) | 4,000 peptides | 160 ms | 47.7 ms | 1.62 ms | 3× | 99× |
+| Pyteomics | calculate_mass(sequence=p, charge=2) | 4,000 peptides | 178 ms | 61.9 ms | 1.22 ms | 3× | 146× |
+| Pyteomics | fast_mass2(p) | 4,000 peptides | 183 ms | 14.4 ms | 797 µs | 13× | 229× |
+| Pyteomics | electrochem.pI(p) | 4,000 peptides | 115 ms | 25.5 ms | 2.4 ms | 5× | 48× |
+| Pyteomics | achrom.calculate_RT(p) | 4,000 peptides | 179 ms | 11.4 ms | 2.84 ms | 16× | 63× |
+| Pyteomics | fragment_series(p) | 500 peptides | 15.8 ms | 5.74 ms | 8.43 ms | 3× | 2× |
+| chemotools | AsLs().transform | 200 × 1,000 spectra | 144 ms | 16.1 ms | – | 9× | – |
+| chemotools | AirPls().transform | 200 × 1,000 spectra | 150 ms | 12.7 ms | – | 12× | – |
+| chemotools | ArPls().transform | 200 × 1,000 spectra | 521 ms | 44.8 ms | – | 12× | – |
+| impedance.py | circuit_fit, R-p(R-Wo,CPE)-L | 70 frequencies | 120 ms | 17.5 ms | – | 7× | – |
+| impedance.py | evaluate parameter sets | 2,000 sets × 70 freq | 1.55 s | 194 ms | 5.22 ms | 8× | 296× |
+| pymzML | MS-Numpress linear decode | 5,000 values | 12.7 ms | 73.7 µs | – | 173× | – |
 
 The chemlib, mendeleev and Pint numbers come from removing repeated work (a pandas lookup per atom, an ORM query
 per call, unit bookkeeping per scalar), not from Rust arithmetic, and are labelled that way above. PySMILES gains
 less because the result has to be a networkx graph: building it is now most of the remaining time.
+The Pyteomics drop-ins gain 3–16× per call (the rest is Python call overhead and building `Composition`
+objects); the batch functions are where Rust shows. impedance.py's 7× fit speed-up is with bit-identical
+iterates; `simulate()` is the Rust evaluator.
 
 ### Install
 
@@ -100,8 +158,9 @@ Each module imports its upstream library, so install the ones you use (`pip inst
 
 ### Roadmap
 
-Batch 1 is this release. Batches 2–6 (mass spectrometry and NMR, electrochemistry, quantum-chemistry tooling,
-materials, biomolecules and free energy, pure-Python cheminformatics) are planned in the project roadmap.
+Batches 1 (formulas, line notations) and 2 (mass spectrometry, NMR and spectroscopy, electrochemistry) are in this
+release. Batches 3–6 (quantum-chemistry tooling, materials, biomolecules and free energy, pure-Python
+cheminformatics) are planned in the project roadmap.
 GPL and LGPL ports will ship as separate wheels so that this one stays permissively licensed.
 
 ### Licence
@@ -135,22 +194,46 @@ Rust 路径覆盖不到的输入一律交回上游库处理，所以调用方除
 各模块大多提供 `install()` / `uninstall()`，直接给上游包打补丁，让建立在它之上的代码一起变快，例如
 `chem_rs.pyvalem.install()` 会加速 PyValem 的 `Reaction` 和 `StatefulSpecies`，`chem_rs.chemlib.install()` 会加速 `Reaction.balance()` 和 `Combustion`。
 
+### 第 2 批：质谱、核磁与光谱、电化学
+
+| 上游库（测试版本） | Python 模块 | 在 Rust 中运行的部分 | 一致性 | 上游许可 |
+|---|---|---|---|---|
+| matchms 1.0 | `chem_rs.matchms` | `CosineGreedy` 与 `ModifiedCosineGreedy`：峰匹配、mergesort 平局顺序、贪心分配；`matrix()` 用全部核心计算所有谱对（对称时只算一半） | 匹配数完全一致；得分误差 1e-12（上游用 numba `fastmath`） | Apache-2.0 |
+| nmrsim 0.7.1 | `chem_rs.nmrsim` | 按总 F*z* 分块直接构建二阶自旋哈密顿量，逐块对角化（循环 Jacobi），由块本征向量求跃迁 | 1e-9；能级简并时谱图在舍入误差内一致，重合谱线之间的强度分配依赖基底，对 nmrsim 本身也一样 | MIT |
+| Pyteomics 5.0 | `chem_rs.pyteomics` | 纯序列的 `Composition`、`calculate_mass`（单同位素/平均、离子类型、电荷载体）、`fast_mass`、`fast_mass2`、`fragment_series`、`electrochem.charge`/`pI`、`achrom.calculate_RT` | **逐位一致**：复刻字典顺序、CPython 带补偿的 `sum()` 和每一次 `+=`；modX、ProForma 与特殊输入交回 Pyteomics | Apache-2.0 |
+| chemotools 0.5 | `chem_rs.chemotools` | `AsLs`、`AirPls`、`ArPls`（及 `WhittakerSmooth`）：按 LAPACK `dpbtf2` 顺序的五对角 Cholesky、停止判据用 NumPy 成对求和、所有谱并行 | 舍入误差内（量级的 1e-8）；Rust 求解与 LAPACK 精度相当 | MIT |
+| impedance.py 1.7 | `chem_rs.impedance` | 电路只解析一次，不再在每次目标函数调用时把所有频率写成源码字符串再 `eval`；`simulate()` 在 Rust 中批量计算多组参数 | 原位替换**逐位一致**（拟合路径相同）；`simulate()` 1e-12 | MIT |
+| pymzML 2.7 | `chem_rs.pymzml`、`chem_rs.numpress` | MS-Numpress linear / pic / slof 编解码，接口同 `pynumpress`，与参考实现 `MSNumpress.cpp` 字节兼容 | 与 pymzML 自带解码器（能用的部分）一致 | MIT（格式：Apache-2.0） |
+
+pymzML 读取 numpress 压缩文件需要可选的 Cython 包 `pynumpress`；它的纯 Python 后备实现调用签名不符，会直接报错（其 `decode_pic` 还会丢掉连续的零）。
+`chem_rs.pymzml.install()` 接入 Rust 编解码器，不装编译器也能正确读取这类文件。
+
+**未移植的库及原因**（均已实测）：spectrum_utils（numba 已编译；注释部分走 Pyteomics ProForma，可受益于 `chem_rs.pyteomics.install()`）、
+nmrglue（NumPy FFT/相位/基线，读文件用 `numpy.fromfile`）、lmfit（时间花在 SciPy 优化器和用户目标函数上）、brukeropus（每块几次 `struct.unpack`，读文件本来就是毫秒级）、
+galvani（GPL-3，NumPy 结构化 dtype 读取，已向量化；如需会放入独立 GPL wheel）、RamPy（GPL-2，SciPy 稀疏基线；可复用 chemotools 的 Whittaker 内核放入独立 GPL wheel）、
+cellpy 与 BEEP（pandas 分组运算，没有单一热点）。
+
 ### 新增功能
 
 `selfies` 的多线程批量编解码与 NumPy 标签矩阵；`molmass`、`pyvalem`、`chemlib` 的批量质量接口（chemlib 的批量结果按其原子顺序累加，逐位一致）；
 `pyvalem.parse_batch` 并行返回真正的 `Formula` 对象；`mendeleev.properties()` 一次取多元素 × 多列；`pint.converter()` 供热循环使用。
+第 2 批：`matchms` 多核全对全相似度矩阵；`nmrsim.qm_spinsystem_batch` 并行模拟多个自旋体系；`pyteomics` 的一组批量函数（整个酶切产物一次算出质量、pI、电荷、保留时间，
+与逐条调用逐位一致）；`impedance.simulate()` 一次计算上千组参数（参数扫描、蒙特卡洛误差传递）；`numpress` 编解码器，无需 C 编译器即可读写 MS-Numpress。
 
 ### 验证
 
-`tests/`（521 个测试用例）在同样的输入上分别调用已安装的上游库和 chem-rs，比较**全部可观察结果**：数值、类型、键顺序、
+`tests/`（724 个测试用例）在同样的输入上分别调用已安装的上游库和 chem-rs，比较**全部可观察结果**：数值、类型、键顺序、
 上游共享对象时的对象身份、异常类型与信息、日志记录。语料包括 RDKit wheel 自带数据中的约 3,500 个真实分子（规范、凯库勒式、随机原子顺序）、
 数千个随机生成与随机破坏的化学式和 SMILES（严格与非严格模式），以及节点编号任意的随机图。
+第 2 批另有：随机与网格对齐的质谱（平局、贴近容差的峰）、1–7 自旋随机体系与简并体系、约 5,000 条随机与破损肽段（含 B/J/O/U/X/Z、自定义组成、6 套 pK、7 套保留系数）、
+合成拉曼谱、9 种等效电路（全部内置元件、常量、自定义元件、错误输入），以及经 pymzML 端到端读取的 numpress mzML 文件。
 
 ### 基准
 
 见上方英文表格（同一组输入；“批量”使用测试机全部 4 个核心；取 3 轮最小值；用 `python bench/run_benchmarks.py` 复现）。
 chemlib、mendeleev、Pint 的加速来自去掉重复工作（每个原子一次 pandas 查询、每次调用一次 ORM 查询、每个标量一次单位簿记），
 不是来自 Rust 运算，表中已如实标注。PySMILES 加速较小，是因为结果必须是 networkx 图，构建这个图现在占了剩余时间的大部分。
+Pyteomics 的原位替换每次调用快 3–16 倍（剩下的是 Python 调用开销和构建 `Composition` 对象），批量函数才体现 Rust 的速度；impedance.py 的拟合快 7 倍且迭代过程逐位相同，`simulate()` 是 Rust 求值器。
 
 ### 安装
 
@@ -161,7 +244,7 @@ maturin develop --release     # 在仓库根目录执行
 
 ### 路线图与许可
 
-本次发布为第 1 批；第 2–6 批（质谱与核磁、电化学、量化工具、材料、生物大分子与自由能、纯 Python 化学信息学）见项目路线图。
+本次发布包含第 1 批（化学式、线性表示法）和第 2 批（质谱、核磁与光谱、电化学）；第 3–6 批（量化工具、材料、生物大分子与自由能、纯 Python 化学信息学）见项目路线图。
 GPL/LGPL 的移植会放进独立 wheel，本 wheel 始终保持宽松许可。chem-rs 以 MIT 或 Apache-2.0 双许可发布（任选其一）；移植代码保留上游许可，
 见各 crate 的 `license` 字段与 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
 

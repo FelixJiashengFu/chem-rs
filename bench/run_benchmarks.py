@@ -124,6 +124,95 @@ from chem_rs import pysmiles as rps  # noqa: E402
 P = smi[:500]
 case("PySMILES", "read_smiles", "500 SMILES", lambda: safe(pysmiles.read_smiles)(P), lambda: safe(rps.read_smiles)(P))
 
+# ---------------------------------------------------------------- batch 2
+import numpy as np  # noqa: E402
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "tests"))
+
+import matchms.similarity as mms  # noqa: E402
+from chem_rs import matchms as rmm  # noqa: E402
+from test_matchms import spectra as ms_spectra  # noqa: E402
+S = ms_spectra(5, 300)
+up_cg, rs_cg = mms.CosineGreedy(), rmm.CosineGreedy()
+case("matchms", "CosineGreedy all-vs-all", "300 × 300 spectra", lambda: up_cg.matrix(S, S, progress_bar=False),
+     lambda: rs_cg.matrix(S, S, progress_bar=False))
+up_mc, rs_mc = mms.ModifiedCosineGreedy(), rmm.ModifiedCosineGreedy()
+case("matchms", "ModifiedCosineGreedy all-vs-all", "300 × 300 spectra",
+     lambda: up_mc.matrix(S, S, progress_bar=False), lambda: rs_mc.matrix(S, S, progress_bar=False))
+
+from nmrsim.qm import qm_spinsystem as nmr_up  # noqa: E402
+from chem_rs import nmrsim as rnmr  # noqa: E402
+nrng = np.random.default_rng(3)
+for nsp in (6, 8):
+    v = nrng.uniform(50, 1200, nsp)
+    J = nrng.uniform(-20, 20, (nsp, nsp))
+    J = (J + J.T) / 2
+    np.fill_diagonal(J, 0)
+    case("nmrsim", "qm_spinsystem (dense)", f"{nsp} spins", lambda: nmr_up(v, J, sparse=False),
+         lambda: rnmr.qm_spinsystem(v, J))
+
+from pyteomics import achrom, electrochem, parser as pparser  # noqa: E402
+from pyteomics.mass import mass as pmass  # noqa: E402
+from chem_rs import pyteomics as rpt  # noqa: E402
+prnd = random.Random(0)
+peps = []
+for _ in range(40):
+    prot = "".join(prnd.choice("ACDEFGHIKLMNPQRSTVWY") for _ in range(500))
+    peps += sorted(pparser.cleave(prot, "trypsin", 2))
+peps = peps[:4000]
+case("Pyteomics", "calculate_mass(sequence=p)", "4,000 peptides", lambda: [pmass.calculate_mass(sequence=p) for p in peps],
+     lambda: [rpt.calculate_mass(sequence=p) for p in peps], lambda: rpt.calculate_mass_batch(peps))
+case("Pyteomics", "calculate_mass(sequence=p, charge=2)", "4,000 peptides",
+     lambda: [pmass.calculate_mass(sequence=p, charge=2) for p in peps],
+     lambda: [rpt.calculate_mass(sequence=p, charge=2) for p in peps], lambda: rpt.calculate_mass_batch(peps, charge=2))
+case("Pyteomics", "fast_mass2(p)", "4,000 peptides", lambda: [pmass.fast_mass2(p) for p in peps],
+     lambda: [rpt.fast_mass2(p) for p in peps], lambda: rpt.fast_mass2_batch(peps))
+case("Pyteomics", "electrochem.pI(p)", "4,000 peptides", lambda: [electrochem.pI(p) for p in peps],
+     lambda: [rpt.pI(p) for p in peps], lambda: rpt.pI_batch(peps))
+case("Pyteomics", "achrom.calculate_RT(p)", "4,000 peptides",
+     lambda: [achrom.calculate_RT(p, achrom.RCs_guo_ph7_0) for p in peps],
+     lambda: [rpt.calculate_RT(p, achrom.RCs_guo_ph7_0) for p in peps],
+     lambda: rpt.calculate_RT_batch(peps, achrom.RCs_guo_ph7_0))
+case("Pyteomics", "fragment_series(p)", "500 peptides", lambda: [pmass.fragment_series(p) for p in peps[:500]],
+     lambda: [rpt.fragment_series(p) for p in peps[:500]])
+
+from chemotools import baseline as ctb  # noqa: E402
+from chem_rs import chemotools as rct  # noqa: E402
+from test_chemotools import spectra as ct_spectra  # noqa: E402
+X = ct_spectra(0, n=200, m=1000)
+for nm_ in ("AsLs", "AirPls", "ArPls"):
+    eu, er = getattr(ctb, nm_)().fit(X), getattr(rct, nm_)().fit(X)
+    case("chemotools", f"{nm_}().transform", "200 × 1,000 spectra", lambda: eu.transform(X), lambda: er.transform(X))
+
+from impedance.models.circuits import fitting as ifit  # noqa: E402
+from chem_rs import impedance as rimp  # noqa: E402
+F = np.logspace(5, -2, 70)
+circ = "R0-p(R1-Wo1,CPE1)-L0"
+p0 = [0.01, 0.02, 0.1, 200.0, 1e-3, 0.9, 1e-7]
+Zw = ifit.wrapCircuit(circ, {})(F, *p0)
+Zc = (Zw[:70] + 1j * Zw[70:]) * (1 + 0.01 * np.random.default_rng(0).standard_normal(70))
+g0 = [0.012, 0.025, 0.09, 150, 1.2e-3, 0.85, 1.1e-7]
+case("impedance.py", "circuit_fit, R-p(R-Wo,CPE)-L", "70 frequencies", lambda: ifit.circuit_fit(F, Zc, circ, g0),
+     lambda: rimp.circuit_fit(F, Zc, circ, g0))
+Pset = np.array(p0) * np.random.default_rng(1).uniform(0.8, 1.2, (2000, 7))
+case("impedance.py", "evaluate parameter sets", "2,000 sets × 70 freq",
+     lambda: [ifit.wrapCircuit(circ, {})(F, *row) for row in Pset],
+     lambda: [rimp.wrapCircuit(circ, {})(F, *row) for row in Pset], lambda: rimp.simulate(circ, Pset, F))
+
+from pymzml.ms_numpress import MSNumpress  # noqa: E402
+from chem_rs import numpress as rnp  # noqa: E402
+mzv = np.cumsum(np.random.default_rng(0).uniform(0.001, 0.5, 5000)) + 100
+encl = rnp.encode_linear(mzv)
+_m = MSNumpress()
+
+
+def _pydec():
+    _m.encoded_data = bytearray(encl.tobytes())
+    _m.decode_linear()
+
+
+case("pymzML", "MS-Numpress linear decode", "5,000 values", _pydec, lambda: rnp.decode_linear(encl))
+
+
 ncpu = os.cpu_count()
 out = ["# chem-rs benchmark results", "",
        f"Python {sys.version.split()[0]}, {ncpu} cores. Minimum of 3 rounds. Generated by `bench/run_benchmarks.py`.", "",

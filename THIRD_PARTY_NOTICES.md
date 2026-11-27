@@ -15,6 +15,13 @@ the code it ports; the original copyright notices are reproduced here.
 | `cr-pysmiles` | networkx 3.x (`max_weight_matching`, `biconnected_components`, `cycle_basis`, `simple_cycles`) | NetworkX Developers (Aric Hagberg and contributors) | BSD-3-Clause |
 | `cr-pyvalem`, `cr-periodictable` | grammar semantics of pyparsing 3.x | © Paul McGuire | MIT |
 | `cr-selfies`, `cr-pysmiles` | CPython `set` table behaviour (Objects/setobject.c) | © Python Software Foundation | PSF-2.0 |
+| `cr-matchms` | matchms 1.0.0 (`CosineGreedy`, `ModifiedCosineGreedy`) | matchms developer team | Apache-2.0 |
+| `cr-nmrsim` | nmrsim 0.7.1 (spin Hamiltonian, transition intensities) | © 2026 Geoffrey M. Sametz | MIT |
+| `cr-pyteomics` | Pyteomics 5.0.2 (mass, electrochem, achrom) | Lev Levitsky, Anton Goloborodko, Joshua Klein and contributors | Apache-2.0 |
+| `cr-chemotools` | chemotools 0.5.0 (AsLS, AirPLS, ArPLS, Whittaker) | © 2026 Pau Cabaneros (with Niklas Zell) | MIT |
+| `cr-impedance` | impedance.py 1.7.1 (circuit elements) | © 2021 impedance.py developers | MIT |
+| `cr-numpress` | MS-Numpress format (reference `MSNumpress.cpp`) | © 2013 Johan Teleman | Apache-2.0 |
+| `cr-chemotools`, `cr-pyteomics` | NumPy pairwise summation, CPython `sum()` compensation | © NumPy Developers; © Python Software Foundation | BSD-3-Clause; PSF-2.0 |
 
 The full text of the Apache-2.0 licence is in `LICENSE-APACHE`; MIT in `LICENSE-MIT`. BSD-3-Clause terms: redistribution
 and use in source and binary forms, with or without modification, are permitted provided that (1) redistributions of
