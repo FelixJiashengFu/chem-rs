@@ -125,6 +125,16 @@ Profiled and left alone:
 | PoseBusters 0.6, PLIP 3.0 (GPL-2) | 0.3 s per complex, mostly RDKit / Open Babel | compiled code underneath |
 | BioPandas 0.5, pdb-tools 2.7 | 21 ms per 3,200-atom PDB; streaming line filters | pandas / I/O bound |
 
+### Batch 6: pure-Python cheminformatics
+
+Profiled; nothing here pays back a port:
+
+| Library | Measured | Verdict |
+|---|---|---|
+| Mordred (mordredcommunity 2.0, BSD-3) | 36 ms per drug-sized molecule for all 1,613 2D descriptors, 0.42 s for paclitaxel; the time is spread over the descriptor framework (dependency resolution, caching, hashing) | an exact rewrite of the Chi subgraph classification (its largest single part) gave only 1.09× end to end, so it was not shipped |
+| Chython 3.8 (LGPL-3) | 18 µs per SMILES parse, 5 µs per Kekulé / aromatic pass | already compiled (Cython) |
+| CGRtools | superseded by Chython; its source build fails on current Cython | no maintained target |
+
 ### Additions beyond a straight port
 
 | Module | New | Notes |
@@ -247,8 +257,9 @@ Each module imports its upstream library, so install the ones you use (`pip inst
 ### Roadmap
 
 Batches 1 (formulas, line notations), 2 (mass spectrometry, NMR and spectroscopy, electrochemistry) and 3
-(quantum-chemistry tooling), 4 (materials) and 5 (biomolecules and free energy) are in this release. Batch 6
-(pure-Python cheminformatics) is planned in the project roadmap.
+(quantum-chemistry tooling), 4 (materials) and 5 (biomolecules and free energy) are in this release; batch 6
+(pure-Python cheminformatics) was profiled and needs no port. Next: a separate LGPL/GPL wheel (PROPKA desolvation,
+ASE EMT and extxyz, RamPy baselines, galvani) and MORFEUS cone angles.
 GPL and LGPL ports will ship as separate wheels so that this one stays permissively licensed.
 
 ### Licence
@@ -338,6 +349,12 @@ hiPhive（已用 numba 编译；首次调用约 7 秒 JIT 编译）、sumo 与 P
 pymbar 的 `MBAR` 求解器（已是 NumPy/SciPy/JAX 矩阵运算）、alchemlyb（通过 `chem_rs.pymbar.install()` 受益）、PoseBusters 与 PLIP（GPL-2；主要是 RDKit/Open Babel）、
 BioPandas 与 pdb-tools（pandas 与 I/O 受限）。
 
+### 第 6 批：纯 Python 化学信息学
+
+实测后均不值得移植：Mordred（mordredcommunity，BSD-3；全部 1,613 个 2D 描述符每个药物分子 36 ms、紫杉醇 0.42 s，时间分散在描述符框架本身；
+对其中最大单项 Chi 子图分类做了精确重写，端到端只快 1.09 倍，因此没有发布）、Chython（LGPL-3；每个 SMILES 解析 18 µs，已用 Cython 编译）、
+CGRtools（已被 Chython 取代，在当前 Cython 下无法从源码构建）。
+
 ### 新增功能
 
 `selfies` 的多线程批量编解码与 NumPy 标签矩阵；`molmass`、`pyvalem`、`chemlib` 的批量质量接口（chemlib 的批量结果按其原子顺序累加，逐位一致）；
@@ -376,7 +393,7 @@ maturin develop --release     # 在仓库根目录执行
 
 ### 路线图与许可
 
-本次发布包含第 1 批（化学式、线性表示法）、第 2 批（质谱、核磁与光谱、电化学）、第 3 批（量化工具）、第 4 批（材料）和第 5 批（生物大分子与自由能）；第 6 批（材料、生物大分子与自由能、纯 Python 化学信息学）见项目路线图。
+本次发布包含第 1 批（化学式、线性表示法）、第 2 批（质谱、核磁与光谱、电化学）、第 3 批（量化工具）、第 4 批（材料）和第 5 批（生物大分子与自由能）；第 6 批（纯 Python 化学信息学）已实测，无需移植。下一步：独立的 LGPL/GPL wheel（PROPKA 去溶剂化、ASE 的 EMT 与 extxyz、RamPy 基线、galvani）以及 MORFEUS 锥角。
 GPL/LGPL 的移植会放进独立 wheel，本 wheel 始终保持宽松许可。chem-rs 以 MIT 或 Apache-2.0 双许可发布（任选其一）；移植代码保留上游许可，
 见各 crate 的 `license` 字段与 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
 
