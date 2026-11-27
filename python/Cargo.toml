@@ -19,3 +19,4 @@ cr-selfies = { path = "../crates/cr-selfies" }
 cr-molmass = { path = "../crates/cr-molmass" }
 cr-periodictable = { path = "../crates/cr-periodictable" }
 cr-chemformula = { path = "../crates/cr-chemformula" }
+cr-pyvalem = { path = "../crates/cr-pyvalem" }

@@ -1,0 +1,9 @@
+[package]
+name = "cr-pyvalem"
+description = "Rust port of PyValem's chemical formula grammar and Formula attributes"
+version.workspace = true
+authors.workspace = true
+edition.workspace = true
+license = "Apache-2.0"
+publish = false
+
