@@ -12,7 +12,7 @@
 mod data;
 pub use data::{ELECTRON_MASS, ELEMENTS, MOLMASS_VERSION};
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::HashMap;
 use std::sync::LazyLock;
 
 #[derive(Debug, Clone, PartialEq)]
@@ -449,68 +449,69 @@ pub fn composition(el: &Elements, charge: i64, isotopic: bool) -> Vec<(String, i
     out
 }
 
-/// Fold one isotope pattern into `spec`, exactly like one pass of
-/// `Formula.spectrum`'s inner loop: sources in descending mass number,
-/// then isotopes in molmass' dict order.
-fn convolve(spec: &BTreeMap<i64, (f64, f64)>, isos: &[(i64, f64, f64)], min_fraction: f64) -> BTreeMap<i64, (f64, f64)> {
-    let mut new: BTreeMap<i64, (f64, f64)> = BTreeMap::new();
-    for (&key, &(m0, f0)) in spec.iter().rev() {
-        if f0 < min_fraction { continue; }
-        for &(mn, im, ab) in isos {
-            let f = f0 * ab;
-            let m = m0 + im;
-            let k = key + mn;
-            match new.get_mut(&k) {
-                Some(s) => {
-                    s.0 = (s.1 * s.0 + f * m) / (s.1 + f);
-                    s.1 += f;
+/// Dense spectrum: entry `i` holds mass number `base + i` (None = absent).
+struct Dense { base: i64, v: Vec<Option<(f64, f64)>> }
+
+impl Dense {
+    /// One pass of `Formula.spectrum`'s inner loop: sources visited in
+    /// descending mass number, then shifts in the given (molmass dict) order;
+    /// a target's running weighted-mean mass is updated in that same order.
+    fn fold(&self, shifts: &[(i64, f64, f64)], min_fraction: f64, scale_abundance: bool) -> Dense {
+        let lo = shifts.iter().map(|s| s.0).min().unwrap();
+        let hi = shifts.iter().map(|s| s.0).max().unwrap();
+        let base = self.base + lo;
+        let mut v: Vec<Option<(f64, f64)>> = vec![None; self.v.len() + (hi - lo) as usize];
+        for (i, src) in self.v.iter().enumerate().rev() {
+            let Some((m0, f0)) = *src else { continue };
+            if f0 < min_fraction { continue; }
+            for &(mn, im, ab) in shifts {
+                let f = if scale_abundance { f0 * ab } else { f0 };
+                let m = m0 + im;
+                let slot = &mut v[i + (mn - lo) as usize];
+                match slot {
+                    Some(s) => { s.0 = (s.1 * s.0 + f * m) / (s.1 + f); s.1 += f; }
+                    None => *slot = Some((m, f)),
                 }
-                None => { new.insert(k, (m, f)); }
             }
         }
+        // trim empty ends so the arrays stay compact
+        let first = v.iter().position(|x| x.is_some()).unwrap_or(v.len());
+        let last = v.iter().rposition(|x| x.is_some()).map(|p| p + 1).unwrap_or(first);
+        Dense { base: base + first as i64, v: v[first..last].to_vec() }
     }
-    new
 }
 
 /// `Formula.spectrum(min_fraction=, min_intensity=)` as sorted
 /// (mass number, mass, fraction), before the Spectrum container is built.
 pub fn spectrum(el: &Elements, charge: i64, min_fraction: f64, min_intensity: Option<f64>) -> Vec<(i64, f64, f64)> {
     if el.is_empty() { return Vec::new(); }
-    let mut spec: BTreeMap<i64, (f64, f64)> = BTreeMap::from([(0, (0.0, 1.0))]);
+    let mut spec = Dense { base: 0, v: vec![Some((0.0, 1.0))] };
     for (e, items) in el {
         for &(mn, count) in items {
             if mn != 0 {
                 let iso = iso_of(*e, mn);
-                // specific isotope: abundance 1, shifted by count
-                let mut new: BTreeMap<i64, (f64, f64)> = BTreeMap::new();
-                for (&key, &(m0, f0)) in spec.iter().rev() {
-                    if f0 < min_fraction { continue; }
-                    let m = m0 + iso.1 * count as f64;
-                    let k = key + iso.0 as i64 * count;
-                    match new.get_mut(&k) {
-                        Some(s) => { s.0 = (s.1 * s.0 + f0 * m) / (s.1 + f0); s.1 += f0; }
-                        None => { new.insert(k, (m, f0)); }
-                    }
-                }
-                spec = new;
+                // specific isotope: abundance 1, shifted by `count` atoms at once
+                spec = spec.fold(&[(iso.0 as i64 * count, iso.1 * count as f64, 1.0)], min_fraction, false);
             } else {
                 let isos: Vec<(i64, f64, f64)> = ELEMENTS[*e].3.iter().map(|x| (x.0 as i64, x.1, x.2)).collect();
-                for _ in 0..count { spec = convolve(&spec, &isos, min_fraction); }
+                for _ in 0..count { spec = spec.fold(&isos, min_fraction, true); }
             }
         }
     }
+    let mut out: Vec<(i64, f64, f64)> =
+        spec.v.iter().enumerate().filter_map(|(i, x)| x.map(|(m, f)| (spec.base + i as i64, m, f))).collect();
     if let Some(mi) = min_intensity {
-        if !spec.is_empty() {
-            let mx = spec.values().map(|v| v.1).fold(f64::NEG_INFINITY, f64::max);
+        if !out.is_empty() {
+            let mx = out.iter().map(|v| v.2).fold(f64::NEG_INFINITY, f64::max);
             let norm = 100.0 / mx;
-            spec.retain(|_, v| v.1 * norm >= mi);
+            out.retain(|v| v.2 * norm >= mi);
         }
     }
     if charge != 0 {
         let mc = ELECTRON_MASS * charge as f64;
-        for v in spec.values_mut() { v.0 -= mc; }
+        for v in out.iter_mut() { v.1 -= mc; }
     }
-    spec.into_iter().map(|(k, (m, f))| (k, m, f)).collect()
+    out
 }
 
 /// Parsed formula: `Formula.__init__` plus `_elements`.
