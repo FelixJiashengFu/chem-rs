@@ -6,6 +6,7 @@ mod molmass;
 mod periodictable;
 mod chemformula;
 mod pyvalem;
+mod chemlib;
 
 #[pymodule]
 fn _core(m: &Bound<'_, PyModule>) -> PyResult<()> {
@@ -15,5 +16,6 @@ fn _core(m: &Bound<'_, PyModule>) -> PyResult<()> {
     periodictable::register(m)?;
     chemformula::register(m)?;
     pyvalem::register(m)?;
+    chemlib::register(m)?;
     Ok(())
 }
