@@ -30,4 +30,5 @@ cr-impedance = { path = "../crates/cr-impedance" }
 cr-numpress = { path = "../crates/cr-numpress" }
 cr-morfeus = { path = "../crates/cr-morfeus" }
 cr-xyz2graph = { path = "../crates/cr-xyz2graph" }
+cr-jarvis = { path = "../crates/cr-jarvis" }
 num-complex = "0.4"

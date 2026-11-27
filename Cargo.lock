@@ -16,6 +16,7 @@ dependencies = [
  "cr-chemlib",
  "cr-chemotools",
  "cr-impedance",
+ "cr-jarvis",
  "cr-matchms",
  "cr-molmass",
  "cr-morfeus",
@@ -51,6 +52,13 @@ name = "cr-impedance"
 version = "0.1.0"
 dependencies = [
  "num-complex",
+]
+
+[[package]]
+name = "cr-jarvis"
+version = "0.1.0"
+dependencies = [
+ "rayon",
 ]
 
 [[package]]

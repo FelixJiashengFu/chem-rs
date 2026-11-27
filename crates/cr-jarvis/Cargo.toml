@@ -1,0 +1,11 @@
+[package]
+name = "cr-jarvis"
+description = "Rust kernels for JARVIS-Tools NeighborsAnalysis (neighbour list, angle and dihedral distributions)"
+version.workspace = true
+authors.workspace = true
+edition.workspace = true
+license = "MIT"
+publish = false
+
+[dependencies]
+rayon = "1"

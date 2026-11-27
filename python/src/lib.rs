@@ -16,6 +16,7 @@ mod impedance;
 mod numpress;
 mod morfeus;
 mod xyz2graph;
+mod jarvis;
 
 #[pymodule]
 fn _core(m: &Bound<'_, PyModule>) -> PyResult<()> {
@@ -35,5 +36,6 @@ fn _core(m: &Bound<'_, PyModule>) -> PyResult<()> {
     numpress::register(m)?;
     morfeus::register(m)?;
     xyz2graph::register(m)?;
+    jarvis::register(m)?;
     Ok(())
 }

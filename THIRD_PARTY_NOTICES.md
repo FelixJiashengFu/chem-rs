@@ -23,6 +23,8 @@ the code it ports; the original copyright notices are reproduced here.
 | `cr-numpress` | MS-Numpress format (reference `MSNumpress.cpp`) | © 2013 Johan Teleman | Apache-2.0 |
 | `cr-morfeus` | MORFEUS 0.8.0 (`SASA`, `BuriedVolume` point kernels) | © Kjell Jorner and contributors | MIT |
 | `cr-xyz2graph` | xyz2graph 3.5.1 (bond criterion) | © Mykola Zotko | ISC |
+| `cr-jarvis` | JARVIS-Tools 2026.6.12 (`NeighborsAnalysis`) | Kamal Choudhary and contributors (NIST) | MIT |
+| `chem_rs.matminer`, `chem_rs.pymatgen` (Python) | matminer 0.10.1 (RDF, PRDF); pymatgen 2026.10 (`get_unique_families`) | © The Regents of the University of California (LBNL); Pymatgen Development Team | BSD-3-Clause; MIT |
 | `cr-chemotools`, `cr-pyteomics` | NumPy pairwise summation, CPython `sum()` compensation | © NumPy Developers; © Python Software Foundation | BSD-3-Clause; PSF-2.0 |
 
 The full text of the Apache-2.0 licence is in `LICENSE-APACHE`; MIT in `LICENSE-MIT`. ISC terms: permission to use, copy, modify and distribute with or without fee is granted, provided the copyright notice and this permission notice appear in all copies. BSD-3-Clause terms: redistribution
