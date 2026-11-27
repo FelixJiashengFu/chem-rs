@@ -156,7 +156,7 @@ Profiled; nothing here pays back a port:
 
 ### Validation
 
-`tests/` (1,033 test cases) runs the installed upstream library and chem-rs on the same inputs and compares the
+`tests/` (1,039 test cases) runs the installed upstream library and chem-rs on the same inputs and compares the
 **complete observable result**: values, value types, key order, object identity where upstream shares objects,
 exception types and messages, and log records.
 
@@ -244,6 +244,17 @@ environment because xyz2graph pins an older networkx. JARVIS's `get_all_distribu
 19 s upstream and 0.1 s here (190×). The matminer and pymatgen gains come from skipping Python object construction and
 a quadratic search, not from Rust, and are labelled that way above. The same goes for ProLIF. pymbar's timeseries code was
 already NumPy-vectorised per lag, so its 8–11× comes from parallel lags and not building temporary arrays.
+
+### Themed packages: cryst-rs, spectra-rs, qc-rs
+
+The three largest groups also ship under their own names, as thin packages in [`packages/`](packages) that depend on
+`chem-rs` and expose its modules unchanged (`cryst_rs.jarvis is chem_rs.jarvis`), each with `install_all()`:
+
+| Package | Modules |
+|---|---|
+| `cryst-rs` (materials) | `jarvis`, `matminer`, `pymatgen` |
+| `spectra-rs` (spectroscopy, mass spectrometry, impedance) | `matchms`, `nmrsim`, `pyteomics`, `chemotools`, `impedance`, `numpress`, `pymzml` |
+| `qc-rs` (quantum-chemistry tooling) | `morfeus`, `xyz2graph` |
 
 ### Install
 
@@ -367,7 +378,7 @@ CGRtools（已被 Chython 取代，在当前 Cython 下无法从源码构建）�
 
 ### 验证
 
-`tests/`（1,033 个测试用例）在同样的输入上分别调用已安装的上游库和 chem-rs，比较**全部可观察结果**：数值、类型、键顺序、
+`tests/`（1,039 个测试用例）在同样的输入上分别调用已安装的上游库和 chem-rs，比较**全部可观察结果**：数值、类型、键顺序、
 上游共享对象时的对象身份、异常类型与信息、日志记录。语料包括 RDKit wheel 自带数据中的约 3,500 个真实分子（规范、凯库勒式、随机原子顺序）、
 数千个随机生成与随机破坏的化学式和 SMILES（严格与非严格模式），以及节点编号任意的随机图。
 第 2 批另有：随机与网格对齐的质谱（平局、贴近容差的峰）、1–7 自旋随机体系与简并体系、约 5,000 条随机与破损肽段（含 B/J/O/U/X/Z、自定义组成、6 套 pK、7 套保留系数）、
@@ -383,6 +394,12 @@ Pyteomics 的原位替换每次调用快 3–16 倍（剩下的是 Python 调用
 xyz2graph 上游的时间和内存都随 n² 增长：5,000 原子快 50 倍，100,000 原子上游需要 240 GB 内存，chem-rs 约 0.5 秒（`bench/bench_xyz2graph.py`，因 xyz2graph 锁定旧版 networkx 需在独立环境运行）。
 JARVIS 的 `get_all_distributions` 在 216 原子晶胞上从 19 秒降到 0.1 秒（190 倍）；matminer 与 pymatgen 的加速来自省去 Python 对象构建和平方复杂度的搜索，不是来自 Rust，表中已如实标注；ProLIF 同理。pymbar 的时间序列代码本来就按滞后向量化，8–11 倍来自并行计算各滞后、不再构建临时数组。
 impedance.py 的拟合快 7 倍且迭代过程逐位相同，`simulate()` 是 Rust 求值器。
+
+### 主题包：cryst-rs、spectra-rs、qc-rs
+
+最大的三组模块另以独立名字发布：[`packages/`](packages) 中的轻量包依赖 `chem-rs`，原样提供其模块（`cryst_rs.jarvis is chem_rs.jarvis`），
+并各带 `install_all()`。`cryst-rs`（材料）：`jarvis`、`matminer`、`pymatgen`；`spectra-rs`（谱学、质谱、阻抗）：`matchms`、`nmrsim`、
+`pyteomics`、`chemotools`、`impedance`、`numpress`、`pymzml`；`qc-rs`（量化工具）：`morfeus`、`xyz2graph`。
 
 ### 安装
 

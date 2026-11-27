@@ -1,0 +1,16 @@
+[build-system]
+requires = ["hatchling>=1.24"]
+build-backend = "hatchling.build"
+
+[project]
+name = "qc-rs"
+version = "0.1.0"
+description = "Rust acceleration for quantum-chemistry tooling: MORFEUS, xyz2graph"
+readme = "README.md"
+license = "MIT OR Apache-2.0"
+authors = [{ name = "Fe (@FelixJiashengFu)" }]
+requires-python = ">=3.10"
+dependencies = ["chem-rs==0.1.0"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/qc_rs"]
