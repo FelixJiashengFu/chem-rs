@@ -1,0 +1,8 @@
+[package]
+name = "cr-chemotools"
+description = "Rust kernels for chemotools' Whittaker smoother and AsLS / AirPLS / ArPLS baselines"
+version.workspace = true
+authors.workspace = true
+edition.workspace = true
+license = "MIT"
+publish = false

@@ -11,6 +11,7 @@ mod pysmiles;
 mod matchms;
 mod nmrsim;
 mod pyteomics;
+mod chemotools;
 
 #[pymodule]
 fn _core(m: &Bound<'_, PyModule>) -> PyResult<()> {
@@ -25,5 +26,6 @@ fn _core(m: &Bound<'_, PyModule>) -> PyResult<()> {
     matchms::register(m)?;
     nmrsim::register(m)?;
     pyteomics::register(m)?;
+    chemotools::register(m)?;
     Ok(())
 }
