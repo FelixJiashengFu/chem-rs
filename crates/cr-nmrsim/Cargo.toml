@@ -1,0 +1,9 @@
+[package]
+name = "cr-nmrsim"
+description = "Second-order NMR spin-system simulation (nmrsim qm), block-diagonalised by total Fz"
+version.workspace = true
+authors.workspace = true
+edition.workspace = true
+license = "MIT"
+publish = false
+

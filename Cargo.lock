@@ -14,7 +14,9 @@ version = "0.1.0"
 dependencies = [
  "cr-chemformula",
  "cr-chemlib",
+ "cr-matchms",
  "cr-molmass",
+ "cr-nmrsim",
  "cr-periodictable",
  "cr-pysmiles",
  "cr-pyutil",
@@ -34,7 +36,15 @@ name = "cr-chemlib"
 version = "0.1.0"
 
 [[package]]
+name = "cr-matchms"
+version = "0.1.0"
+
+[[package]]
 name = "cr-molmass"
+version = "0.1.0"
+
+[[package]]
+name = "cr-nmrsim"
 version = "0.1.0"
 
 [[package]]

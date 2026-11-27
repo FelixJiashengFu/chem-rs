@@ -23,3 +23,4 @@ cr-pyvalem = { path = "../crates/cr-pyvalem" }
 cr-chemlib = { path = "../crates/cr-chemlib" }
 cr-pysmiles = { path = "../crates/cr-pysmiles" }
 cr-matchms = { path = "../crates/cr-matchms" }
+cr-nmrsim = { path = "../crates/cr-nmrsim" }

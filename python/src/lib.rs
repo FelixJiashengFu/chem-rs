@@ -9,6 +9,7 @@ mod pyvalem;
 mod chemlib;
 mod pysmiles;
 mod matchms;
+mod nmrsim;
 
 #[pymodule]
 fn _core(m: &Bound<'_, PyModule>) -> PyResult<()> {
@@ -21,5 +22,6 @@ fn _core(m: &Bound<'_, PyModule>) -> PyResult<()> {
     chemlib::register(m)?;
     pysmiles::register(m)?;
     matchms::register(m)?;
+    nmrsim::register(m)?;
     Ok(())
 }
