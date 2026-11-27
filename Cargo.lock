@@ -15,6 +15,7 @@ dependencies = [
  "cr-chemformula",
  "cr-chemlib",
  "cr-chemotools",
+ "cr-impedance",
  "cr-matchms",
  "cr-molmass",
  "cr-nmrsim",
@@ -24,6 +25,7 @@ dependencies = [
  "cr-pyutil",
  "cr-pyvalem",
  "cr-selfies",
+ "num-complex",
  "numpy",
  "pyo3",
  "rayon",
@@ -40,6 +42,13 @@ version = "0.1.0"
 [[package]]
 name = "cr-chemotools"
 version = "0.1.0"
+
+[[package]]
+name = "cr-impedance"
+version = "0.1.0"
+dependencies = [
+ "num-complex",
+]
 
 [[package]]
 name = "cr-matchms"

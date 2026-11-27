@@ -1,0 +1,11 @@
+[package]
+name = "cr-impedance"
+description = "Rust evaluator for impedance.py equivalent circuits"
+version.workspace = true
+authors.workspace = true
+edition.workspace = true
+license = "MIT"
+publish = false
+
+[dependencies]
+num-complex = "0.4"
