@@ -1,7 +1,7 @@
 # chem-rs
 
-**Rust acceleration for the Python chemistry stack: formulas, SMILES/SELFIES, mass spectrometry, NMR and spectroscopy, electrochemistry, quantum-chemistry tooling, materials, and (in later batches) biomolecules.**<br>
-**为 Python 化学生态提供 Rust 加速：化学式、SMILES/SELFIES、质谱、核磁与光谱、电化学、量化工具、材料，后续批次覆盖生物大分子。**
+**Rust acceleration for the Python chemistry stack: formulas, SMILES/SELFIES, mass spectrometry, NMR and spectroscopy, electrochemistry, quantum-chemistry tooling, materials, biomolecules and free energy.**<br>
+**为 Python 化学生态提供 Rust 加速：化学式、SMILES/SELFIES、质谱、核磁与光谱、电化学、量化工具、材料、生物大分子与自由能。**
 
 [English](#english) · [中文](#中文)
 
@@ -107,6 +107,24 @@ Profiled and left alone:
 | hiPhive 1.5 | 0.29 s per 125-atom structure for the fit matrix, plus ~7 s of numba compilation on first use | already compiled with numba |
 | sumo 3.0, PyProcar (GPL-3) | plotting and VASP-output parsing | matplotlib and file I/O bound |
 
+### Batch 5 coverage: biomolecules and free energy
+
+| Upstream (version tested) | Python module | What runs faster | Exactness | Upstream licence |
+|---|---|---|---|---|
+| [pymbar](https://github.com/choderalab/pymbar) 4.0 | `chem_rs.pymbar` | `statistical_inefficiency`, `detect_equilibration`, `subsample_correlated_data`, `integrated_autocorrelation_time`: correlation-function lags evaluated in parallel batches in Rust with NumPy's pairwise summation (AVX2 when available, never fused); `install()` also covers alchemlyb's equilibrium detection and decorrelation | identical values and types, including the float32 arrays inside `detect_equilibration` | MIT |
+| [ProLIF](https://github.com/chemosim-lab/ProLIF) 2.2 | `chem_rs.prolif` | `VdWContact.detect`: all pair distances of a residue pair at once in RDKit's own order instead of one `Point3D.Distance` call per atom pair (no Rust needed) | identical fingerprints and metadata | Apache-2.0 |
+
+Profiled and left alone:
+
+| Library | Measured | Verdict |
+|---|---|---|
+| PROPKA 3.5 (LGPL-2.1) | 0.7 s for a 3,200-atom protein; about half in `radial_volume_desolvation` | candidate for the separate LGPL wheel |
+| PDB2PQR 3.8 | 2.8 s per protein spread over hundreds of small NumPy calls (hydrogen optimisation, debumping, quaternion fits) | no single hot loop; a port would be a rewrite |
+| pymbar `MBAR` solver | 1.9 s for 20 states × 40,000 samples | NumPy/SciPy (or JAX) matrix work already |
+| alchemlyb 2.5 | parsers and estimators on pandas / pymbar | covered through `chem_rs.pymbar.install()` |
+| PoseBusters 0.6, PLIP 3.0 (GPL-2) | 0.3 s per complex, mostly RDKit / Open Babel | compiled code underneath |
+| BioPandas 0.5, pdb-tools 2.7 | 21 ms per 3,200-atom PDB; streaming line filters | pandas / I/O bound |
+
 ### Additions beyond a straight port
 
 | Module | New | Notes |
@@ -122,12 +140,13 @@ Profiled and left alone:
 | `pyteomics` | `calculate_mass_batch`, `fast_mass_batch`, `fast_mass2_batch`, `pI_batch`, `charge_batch`, `calculate_RT_batch` | NumPy arrays for whole digests, bit-identical to the per-peptide calls |
 | `impedance` | `simulate(circuit, parameter_sets, f)` | thousands of parameter sets per call (sweeps, Monte-Carlo error propagation) |
 | `xyz2graph` | `bonds(xyz, radii)` | bonded index pairs as NumPy arrays; 100,000 atoms in about half a second |
+| `pymbar` | `install()` also patches alchemlyb | equilibration detection for every λ window in a fraction of the time |
 | `jarvis` | `NeighborsAnalysis` subclass and `install()` | CFID structural descriptors for whole databases in minutes instead of days |
 | `numpress` | encoders and decoders | write and read MS-Numpress without a C compiler |
 
 ### Validation
 
-`tests/` (904 test cases) runs the installed upstream library and chem-rs on the same inputs and compares the
+`tests/` (1,033 test cases) runs the installed upstream library and chem-rs on the same inputs and compares the
 **complete observable result**: values, value types, key order, object identity where upstream shares objects,
 exception types and messages, and log records.
 
@@ -148,6 +167,8 @@ exception types and messages, and log records.
 | impedance.py | 9 circuits with all built-in elements, constants, custom elements, bad inputs | evaluations and fits (bit-identical), `simulate` (1e-12) |
 | MS-Numpress | round trips, pymzML's reference decoder, corrupt input, an end-to-end numpress mzML read through pymzML | values and errors |
 | xyz2graph | random molecules of 1–1,500 atoms at three densities, a lattice with pairs exactly on the bond threshold, duplicate atoms, a far outlier, `set_element_radius`, `remove` | bonds, lengths and order (exact) |
+| pymbar | AR(1) series with three correlation times, a random walk, a drift into equilibrium, white noise, integer-valued, constant-tail, large-offset, 2- and 3-sample series; `fast`, `mintime`, `nskip`, `conservative`, explicit `g`; cross-correlation | values, types and errors (exact) |
+| ProLIF | the bundled trajectory, 4 fingerprint settings (tolerance, CSD radii, counts), a missing radius; RDKit's distance on 20,000 random pairs | fingerprints and metadata (exact) |
 | JARVIS-Tools | Si, NaCl, a perturbed perovskite and three random triclinic cells with mixed species; default and custom cut-offs; `max_n` truncation; `CFID` through `install()` | every `nbor_list` array and dict, warnings, RDF / ADF / DDF (exact) |
 | matminer, pymatgen | 7 structures (cubic, hexagonal, tetragonal, triclinic, perturbed supercell, oxidation states), 3 RDF and 2 PRDF settings, XRD (Cu, Mo) and neutron patterns, 50 random hkl lists | features, patterns, families (exact) |
 | MORFEUS | 14 RDKit-embedded ligands (phosphines, NHC, pyridine, water, a lone He) on Pd, 3 parameter sets each | areas, volumes, point arrays, masks, sphere attributes, octants (exact) |
@@ -160,40 +181,43 @@ raw numbers in [`bench/RESULTS.md`](bench/RESULTS.md).
 
 | Library | Case | Size | Upstream | chem-rs (drop-in) | chem-rs batch (all cores) | Speed-up | Speed-up, batch |
 |---|---|---|---:|---:|---:|---:|---:|
-| selfies | encoder | 1,000 SMILES | 213 ms | 7.18 ms | 2.39 ms | 30× | 89× |
-| selfies | decoder | 1,000 SELFIES | 173 ms | 6.22 ms | 1.99 ms | 28× | 87× |
-| molmass | Formula(f).mass | 998 formulas | 28.8 ms | 4.45 ms | 1.28 ms | 6× | 23× |
-| molmass | isotope spectrum C100H202 | 1 formula | 1.86 ms | 57.2 µs | – | 32× | – |
-| periodictable | formula(f) | 998 formulas | 412 ms | 8.79 ms | – | 47× | – |
-| chemformula | ChemFormula(f).formula_weight | 998 formulas | 407 ms | 8.63 ms | – | 47× | – |
-| PyValem | Formula(f) | 998 formulas | 358 ms | 5.53 ms | 4.61 ms | 65× | 78× |
-| chemlib | Compound(f).molar_mass() | 50 formulas | 509 ms | 3.17 ms | 153 µs | 160× | 3,316× |
-| mendeleev | element(sym), repeated | 5 elements | 512 ms | 1.11 µs | – | 461,326× | – |
-| Pint | scalar kJ/mol → kcal/mol | 10,000 values | 864 ms | 365 µs | – | 2,369× | – |
-| PySMILES | read_smiles | 500 SMILES | 1.22 s | 190 ms | – | 6× | – |
-| matchms | CosineGreedy all-vs-all | 300 × 300 spectra | 3.66 s | 17.2 ms | – | 213× | – |
-| matchms | ModifiedCosineGreedy all-vs-all | 300 × 300 spectra | 3.95 s | 23.9 ms | – | 165× | – |
-| nmrsim | qm_spinsystem (dense) | 6 spins | 5.63 ms | 523 µs | – | 11× | – |
-| nmrsim | qm_spinsystem (dense) | 8 spins | 231 ms | 8.11 ms | – | 29× | – |
-| Pyteomics | calculate_mass(sequence=p) | 4,000 peptides | 155 ms | 38.5 ms | 1.34 ms | 4× | 115× |
-| Pyteomics | calculate_mass(sequence=p, charge=2) | 4,000 peptides | 142 ms | 47.7 ms | 992 µs | 3× | 143× |
-| Pyteomics | fast_mass2(p) | 4,000 peptides | 139 ms | 16.2 ms | 915 µs | 9× | 152× |
-| Pyteomics | electrochem.pI(p) | 4,000 peptides | 118 ms | 26.4 ms | 2.62 ms | 4× | 45× |
-| Pyteomics | achrom.calculate_RT(p) | 4,000 peptides | 194 ms | 15.3 ms | 3.2 ms | 13× | 61× |
-| Pyteomics | fragment_series(p) | 500 peptides | 18.4 ms | 6.45 ms | – | 3× | – |
-| chemotools | AsLs().transform | 200 × 1,000 spectra | 131 ms | 13.6 ms | – | 10× | – |
-| chemotools | AirPls().transform | 200 × 1,000 spectra | 144 ms | 11.6 ms | – | 12× | – |
-| chemotools | ArPls().transform | 200 × 1,000 spectra | 607 ms | 42 ms | – | 14× | – |
-| impedance.py | circuit_fit, R-p(R-Wo,CPE)-L | 70 frequencies | 121 ms | 21.7 ms | – | 6× | – |
-| impedance.py | evaluate parameter sets | 2,000 sets × 70 freq | 1.57 s | 210 ms | 5.74 ms | 7× | 273× |
-| pymzML | MS-Numpress linear decode | 5,000 values | 14.4 ms | 113 µs | – | 127× | – |
-| MORFEUS | SASA(elements, coords) | 14 ligands + Pd | 643 ms | 141 ms | – | 5× | – |
-| MORFEUS | BuriedVolume(..., 1) | 14 ligands + Pd | 512 ms | 97.7 ms | – | 5× | – |
-| pymatgen | XRDCalculator().get_pattern | 216 atoms | 175 ms | 68.7 ms | – | 3× | – |
-| matminer | RadialDistributionFunction | 216 atoms, 20 Å | 1.82 s | 28.7 ms | – | 63× | – |
-| matminer | PartialRadialDistributionFunction | 216 atoms, 20 Å | 2.21 s | 26.2 ms | – | 84× | – |
-| JARVIS-Tools | NeighborsAnalysis.get_all_distributions | 8 atoms | 2.80 s | 28.4 ms | – | 99× | – |
-| JARVIS-Tools | NeighborsAnalysis.get_all_distributions | 32 atoms | 4.19 s | 32.2 ms | – | 130× | – |
+| selfies | encoder | 1,000 SMILES | 211 ms | 10.6 ms | 3.21 ms | 20× | 66× |
+| selfies | decoder | 1,000 SELFIES | 172 ms | 6.35 ms | 1.96 ms | 27× | 88× |
+| molmass | Formula(f).mass | 998 formulas | 21.8 ms | 3.56 ms | 1.12 ms | 6× | 20× |
+| molmass | isotope spectrum C100H202 | 1 formula | 869 µs | 28 µs | – | 31× | – |
+| periodictable | formula(f) | 998 formulas | 291 ms | 7.68 ms | – | 38× | – |
+| chemformula | ChemFormula(f).formula_weight | 998 formulas | 398 ms | 4.27 ms | – | 93× | – |
+| PyValem | Formula(f) | 998 formulas | 270 ms | 5.62 ms | 4.01 ms | 48× | 67× |
+| chemlib | Compound(f).molar_mass() | 50 formulas | 445 ms | 2.87 ms | 154 µs | 155× | 2,894× |
+| mendeleev | element(sym), repeated | 5 elements | 529 ms | 1.08 µs | – | 488,590× | – |
+| Pint | scalar kJ/mol → kcal/mol | 10,000 values | 812 ms | 440 µs | – | 1,844× | – |
+| PySMILES | read_smiles | 500 SMILES | 1.26 s | 212 ms | – | 6× | – |
+| matchms | CosineGreedy all-vs-all | 300 × 300 spectra | 3.31 s | 16.5 ms | – | 201× | – |
+| matchms | ModifiedCosineGreedy all-vs-all | 300 × 300 spectra | 3.77 s | 29.2 ms | – | 129× | – |
+| nmrsim | qm_spinsystem (dense) | 6 spins | 7.96 ms | 536 µs | – | 15× | – |
+| nmrsim | qm_spinsystem (dense) | 8 spins | 2.55 s | 8.61 ms | – | 296× | – |
+| Pyteomics | calculate_mass(sequence=p) | 4,000 peptides | 148 ms | 42.4 ms | 1.18 ms | 3× | 126× |
+| Pyteomics | calculate_mass(sequence=p, charge=2) | 4,000 peptides | 168 ms | 69.3 ms | 1.54 ms | 2× | 109× |
+| Pyteomics | fast_mass2(p) | 4,000 peptides | 188 ms | 15.7 ms | 1.39 ms | 12× | 135× |
+| Pyteomics | electrochem.pI(p) | 4,000 peptides | 113 ms | 27 ms | 3.69 ms | 4× | 31× |
+| Pyteomics | achrom.calculate_RT(p) | 4,000 peptides | 189 ms | 13.2 ms | 3.8 ms | 14× | 50× |
+| Pyteomics | fragment_series(p) | 500 peptides | 14.4 ms | 5.2 ms | – | 3× | – |
+| chemotools | AsLs().transform | 200 × 1,000 spectra | 126 ms | 16.7 ms | – | 7× | – |
+| chemotools | AirPls().transform | 200 × 1,000 spectra | 108 ms | 13.8 ms | – | 8× | – |
+| chemotools | ArPls().transform | 200 × 1,000 spectra | 428 ms | 53.4 ms | – | 8× | – |
+| impedance.py | circuit_fit, R-p(R-Wo,CPE)-L | 70 frequencies | 119 ms | 19.7 ms | – | 6× | – |
+| impedance.py | evaluate parameter sets | 2,000 sets × 70 freq | 1.34 s | 213 ms | 9.13 ms | 6× | 147× |
+| pymzML | MS-Numpress linear decode | 5,000 values | 16 ms | 95 µs | – | 169× | – |
+| MORFEUS | SASA(elements, coords) | 14 ligands + Pd | 585 ms | 163 ms | – | 4× | – |
+| MORFEUS | BuriedVolume(..., 1) | 14 ligands + Pd | 539 ms | 105 ms | – | 5× | – |
+| pymatgen | XRDCalculator().get_pattern | 216 atoms | 312 ms | 104 ms | – | 3× | – |
+| matminer | RadialDistributionFunction | 216 atoms, 20 Å | 1.57 s | 19.2 ms | – | 82× | – |
+| matminer | PartialRadialDistributionFunction | 216 atoms, 20 Å | 2.02 s | 26.2 ms | – | 77× | – |
+| JARVIS-Tools | NeighborsAnalysis.get_all_distributions | 8 atoms | 2.52 s | 26 ms | – | 97× | – |
+| JARVIS-Tools | NeighborsAnalysis.get_all_distributions | 32 atoms | 3.80 s | 38.7 ms | – | 98× | – |
+| pymbar | timeseries.detect_equilibration | 20,000 samples | 2.05 s | 270 ms | – | 8× | – |
+| pymbar | timeseries.subsample_correlated_data | 100,000-step random walk | 6.37 s | 569 ms | – | 11× | – |
+| ProLIF | Fingerprint().run (default interactions) | 20 frames, 867 protein atoms | 2.38 s | 1.27 s | – | 2× | – |
 | xyz2graph | MolGraph().read_xyz | 1,000 atoms | 28.7 ms | 4.86 ms | – | 6× | – |
 | xyz2graph | MolGraph().read_xyz | 5,000 atoms | 912 ms | 18.2 ms | – | 50× | – |
 | xyz2graph | MolGraph().read_xyz | 100,000 atoms | needs 240 GB | 540 ms | – | – | – |
@@ -208,7 +232,8 @@ milliseconds, and what remains is MORFEUS's own setup (radii, element conversion
 upstream cost grows with n² in time and memory; its rows come from `bench/bench_xyz2graph.py`, run in a separate
 environment because xyz2graph pins an older networkx. JARVIS's `get_all_distributions` on a 216-atom cell takes
 19 s upstream and 0.1 s here (190×). The matminer and pymatgen gains come from skipping Python object construction and
-a quadratic search, not from Rust, and are labelled that way above.
+a quadratic search, not from Rust, and are labelled that way above. The same goes for ProLIF. pymbar's timeseries code was
+already NumPy-vectorised per lag, so its 8–11× comes from parallel lags and not building temporary arrays.
 
 ### Install
 
@@ -222,8 +247,8 @@ Each module imports its upstream library, so install the ones you use (`pip inst
 ### Roadmap
 
 Batches 1 (formulas, line notations), 2 (mass spectrometry, NMR and spectroscopy, electrochemistry) and 3
-(quantum-chemistry tooling) and 4 (materials) are in this release. Batches 5–6 (biomolecules and free energy,
-pure-Python cheminformatics) are planned in the project roadmap.
+(quantum-chemistry tooling), 4 (materials) and 5 (biomolecules and free energy) are in this release. Batch 6
+(pure-Python cheminformatics) is planned in the project roadmap.
 GPL and LGPL ports will ship as separate wheels so that this one stays permissively licensed.
 
 ### Licence
@@ -302,10 +327,22 @@ IOData（GPL-3，fchk/molden/wfn 用 NumPy 读取，已向量化）、ASE（LGPL
 SeeK-path（spglib 完成主要计算）、PyXtal（每个随机晶体 8–16 ms，60% 用于重建容差矩阵，属于上游可缓存的问题）、diffpy.structure（时间分散在 PyCifRW 解析器中）、
 hiPhive（已用 numba 编译；首次调用约 7 秒 JIT 编译）、sumo 与 PyProcar（GPL-3；绘图与 VASP 输出解析）。
 
+### 第 5 批：生物大分子与自由能
+
+| 上游库（测试版本） | Python 模块 | 加速的部分 | 一致性 | 上游许可 |
+|---|---|---|---|---|
+| pymbar 4.0 | `chem_rs.pymbar` | `statistical_inefficiency`、`detect_equilibration`、`subsample_correlated_data`、`integrated_autocorrelation_time`：相关函数的各个滞后在 Rust 中分批并行计算，求和顺序与 NumPy 的成对求和一致（有 AVX2 时启用，绝不融合乘加）；`install()` 同时覆盖 alchemlyb 的平衡检测与去相关 | 数值与类型完全一致，包括 `detect_equilibration` 内部的 float32 数组 | MIT |
+| ProLIF 2.2 | `chem_rs.prolif` | `VdWContact.detect`：一次算出残基对的全部原子距离（按 RDKit 自己的运算顺序），不再每对原子调用一次 `Point3D.Distance`（无需 Rust） | 指纹与元数据完全一致 | Apache-2.0 |
+
+实测后未移植：PROPKA（LGPL-2.1；3,200 原子蛋白 0.7 s，约一半在 `radial_volume_desolvation`，可放入独立 LGPL wheel）、PDB2PQR（每个蛋白 2.8 s，分散在数百个小 NumPy 调用中，没有单一热点）、
+pymbar 的 `MBAR` 求解器（已是 NumPy/SciPy/JAX 矩阵运算）、alchemlyb（通过 `chem_rs.pymbar.install()` 受益）、PoseBusters 与 PLIP（GPL-2；主要是 RDKit/Open Babel）、
+BioPandas 与 pdb-tools（pandas 与 I/O 受限）。
+
 ### 新增功能
 
 `selfies` 的多线程批量编解码与 NumPy 标签矩阵；`molmass`、`pyvalem`、`chemlib` 的批量质量接口（chemlib 的批量结果按其原子顺序累加，逐位一致）；
 `pyvalem.parse_batch` 并行返回真正的 `Formula` 对象；`mendeleev.properties()` 一次取多元素 × 多列；`pint.converter()` 供热循环使用。
+第 5 批：`pymbar.install()` 同时加速 alchemlyb，每个 λ 窗口的平衡检测只需原来的一小部分时间。
 第 4 批：`jarvis.NeighborsAnalysis` 与 `install()`，整库计算 CFID 结构描述符从数天缩短到数分钟。
 第 3 批：`xyz2graph.bonds()` 直接返回成键原子对的 NumPy 数组，十万原子约半秒。
 第 2 批：`matchms` 多核全对全相似度矩阵；`nmrsim.qm_spinsystem_batch` 并行模拟多个自旋体系；`pyteomics` 的一组批量函数（整个酶切产物一次算出质量、pI、电荷、保留时间，
@@ -313,12 +350,12 @@ hiPhive（已用 numba 编译；首次调用约 7 秒 JIT 编译）、sumo 与 P
 
 ### 验证
 
-`tests/`（904 个测试用例）在同样的输入上分别调用已安装的上游库和 chem-rs，比较**全部可观察结果**：数值、类型、键顺序、
+`tests/`（1,033 个测试用例）在同样的输入上分别调用已安装的上游库和 chem-rs，比较**全部可观察结果**：数值、类型、键顺序、
 上游共享对象时的对象身份、异常类型与信息、日志记录。语料包括 RDKit wheel 自带数据中的约 3,500 个真实分子（规范、凯库勒式、随机原子顺序）、
 数千个随机生成与随机破坏的化学式和 SMILES（严格与非严格模式），以及节点编号任意的随机图。
 第 2 批另有：随机与网格对齐的质谱（平局、贴近容差的峰）、1–7 自旋随机体系与简并体系、约 5,000 条随机与破损肽段（含 B/J/O/U/X/Z、自定义组成、6 套 pK、7 套保留系数）、
 合成拉曼谱、9 种等效电路（全部内置元件、常量、自定义元件、错误输入），以及经 pymzML 端到端读取的 numpress mzML 文件。
-第 3 批：14 个由 RDKit 嵌入、配位到 Pd 上的配体（膦、NHC、吡啶、水、单个 He），每个 3 组参数，逐项精确比较面积、体积、点阵、掩码、球属性与卦限；第 4 批：JARVIS（Si、NaCl、扰动钙钛矿、三个混合元素的随机三斜晶胞、`max_n` 截断、经 `install()` 的 `CFID`）与 matminer/pymatgen（7 种结构、多组 RDF/PRDF 参数、Cu/Mo 靶 XRD 与中子衍射、50 组随机晶面指数）全部逐位一致；xyz2graph：1–1,500 原子、三种密度的随机分子，键长恰好落在阈值上的晶格、重复原子、远处离群原子，以及 `set_element_radius`、`remove`，键、键长与顺序完全一致。
+第 3 批：14 个由 RDKit 嵌入、配位到 Pd 上的配体（膦、NHC、吡啶、水、单个 He），每个 3 组参数，逐项精确比较面积、体积、点阵、掩码、球属性与卦限；第 5 批：pymbar（三种相关时间的 AR(1) 序列、随机游走、趋于平衡的漂移、白噪声、整数值、常数尾、大偏移、2 与 3 个样本的序列，以及 `fast`、`mintime`、`nskip`、`conservative`、显式 `g`、互相关）与 ProLIF（自带轨迹、4 种指纹设置、缺失半径）全部逐位一致；第 4 批：JARVIS（Si、NaCl、扰动钙钛矿、三个混合元素的随机三斜晶胞、`max_n` 截断、经 `install()` 的 `CFID`）与 matminer/pymatgen（7 种结构、多组 RDF/PRDF 参数、Cu/Mo 靶 XRD 与中子衍射、50 组随机晶面指数）全部逐位一致；xyz2graph：1–1,500 原子、三种密度的随机分子，键长恰好落在阈值上的晶格、重复原子、远处离群原子，以及 `set_element_radius`、`remove`，键、键长与顺序完全一致。
 
 ### 基准
 
@@ -327,7 +364,7 @@ chemlib、mendeleev、Pint 的加速来自去掉重复工作（每个原子一�
 不是来自 Rust 运算，表中已如实标注。PySMILES 加速较小，是因为结果必须是 networkx 图，构建这个图现在占了剩余时间的大部分。
 Pyteomics 的原位替换每次调用快 3–16 倍（剩下的是 Python 调用开销和构建 `Composition` 对象），批量函数才体现 Rust 的速度；MORFEUS 端到端快 4–5 倍：Rust 部分只剩几毫秒，其余是 MORFEUS 自身的准备工作（半径、元素转换、Python 对象）。
 xyz2graph 上游的时间和内存都随 n² 增长：5,000 原子快 50 倍，100,000 原子上游需要 240 GB 内存，chem-rs 约 0.5 秒（`bench/bench_xyz2graph.py`，因 xyz2graph 锁定旧版 networkx 需在独立环境运行）。
-JARVIS 的 `get_all_distributions` 在 216 原子晶胞上从 19 秒降到 0.1 秒（190 倍）；matminer 与 pymatgen 的加速来自省去 Python 对象构建和平方复杂度的搜索，不是来自 Rust，表中已如实标注。
+JARVIS 的 `get_all_distributions` 在 216 原子晶胞上从 19 秒降到 0.1 秒（190 倍）；matminer 与 pymatgen 的加速来自省去 Python 对象构建和平方复杂度的搜索，不是来自 Rust，表中已如实标注；ProLIF 同理。pymbar 的时间序列代码本来就按滞后向量化，8–11 倍来自并行计算各滞后、不再构建临时数组。
 impedance.py 的拟合快 7 倍且迭代过程逐位相同，`simulate()` 是 Rust 求值器。
 
 ### 安装
@@ -339,7 +376,7 @@ maturin develop --release     # 在仓库根目录执行
 
 ### 路线图与许可
 
-本次发布包含第 1 批（化学式、线性表示法）、第 2 批（质谱、核磁与光谱、电化学）、第 3 批（量化工具）和第 4 批（材料）；第 5–6 批（材料、生物大分子与自由能、纯 Python 化学信息学）见项目路线图。
+本次发布包含第 1 批（化学式、线性表示法）、第 2 批（质谱、核磁与光谱、电化学）、第 3 批（量化工具）、第 4 批（材料）和第 5 批（生物大分子与自由能）；第 6 批（材料、生物大分子与自由能、纯 Python 化学信息学）见项目路线图。
 GPL/LGPL 的移植会放进独立 wheel，本 wheel 始终保持宽松许可。chem-rs 以 MIT 或 Apache-2.0 双许可发布（任选其一）；移植代码保留上游许可，
 见各 crate 的 `license` 字段与 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
 

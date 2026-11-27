@@ -25,7 +25,9 @@ the code it ports; the original copyright notices are reproduced here.
 | `cr-xyz2graph` | xyz2graph 3.5.1 (bond criterion) | © Mykola Zotko | ISC |
 | `cr-jarvis` | JARVIS-Tools 2026.6.12 (`NeighborsAnalysis`) | Kamal Choudhary and contributors (NIST) | MIT |
 | `chem_rs.matminer`, `chem_rs.pymatgen` (Python) | matminer 0.10.1 (RDF, PRDF); pymatgen 2026.10 (`get_unique_families`) | © The Regents of the University of California (LBNL); Pymatgen Development Team | BSD-3-Clause; MIT |
-| `cr-chemotools`, `cr-pyteomics` | NumPy pairwise summation, CPython `sum()` compensation | © NumPy Developers; © Python Software Foundation | BSD-3-Clause; PSF-2.0 |
+| `cr-pymbar` | pymbar 4.0.3 (`timeseries`) | Levi N. Naden, Jaime Rodriguez-Guerra, Michael R. Shirts, John D. Chodera and contributors | MIT |
+| `chem_rs.prolif` (Python) | ProLIF 2.2.3 (`VdWContact`) | Cédric Bouysset and contributors | Apache-2.0 |
+| `cr-numpy`, `cr-chemotools`, `cr-pyteomics`, `cr-pymbar` | NumPy pairwise summation, CPython `sum()` compensation | © NumPy Developers; © Python Software Foundation | BSD-3-Clause; PSF-2.0 |
 
 The full text of the Apache-2.0 licence is in `LICENSE-APACHE`; MIT in `LICENSE-MIT`. ISC terms: permission to use, copy, modify and distribute with or without fee is granted, provided the copyright notice and this permission notice appear in all copies. BSD-3-Clause terms: redistribution
 and use in source and binary forms, with or without modification, are permitted provided that (1) redistributions of

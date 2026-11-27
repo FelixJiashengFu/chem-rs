@@ -1,0 +1,12 @@
+[package]
+name = "cr-pymbar"
+description = "pymbar timeseries analysis (statistical inefficiency, equilibration detection), bit-identical"
+version.workspace = true
+authors.workspace = true
+edition.workspace = true
+license = "MIT"
+publish = false
+
+[dependencies]
+rayon = "1"
+cr-numpy = { path = "../cr-numpy" }

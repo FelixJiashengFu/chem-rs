@@ -17,6 +17,7 @@ mod numpress;
 mod morfeus;
 mod xyz2graph;
 mod jarvis;
+mod pymbar;
 
 #[pymodule]
 fn _core(m: &Bound<'_, PyModule>) -> PyResult<()> {
@@ -37,5 +38,6 @@ fn _core(m: &Bound<'_, PyModule>) -> PyResult<()> {
     morfeus::register(m)?;
     xyz2graph::register(m)?;
     jarvis::register(m)?;
+    pymbar::register(m)?;
     Ok(())
 }

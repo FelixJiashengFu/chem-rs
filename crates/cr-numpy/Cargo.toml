@@ -1,0 +1,8 @@
+[package]
+name = "cr-numpy"
+description = "NumPy's floating-point reduction order (pairwise summation), for bit-identical ports"
+version.workspace = true
+authors.workspace = true
+edition.workspace = true
+license = "BSD-3-Clause"
+publish = false

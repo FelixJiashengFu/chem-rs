@@ -7,30 +7,7 @@
 //! LAPACK `dpbtf2` (upper, kd = 2) step by step; the reductions use NumPy's
 //! pairwise summation so the stopping tests see the same sums.
 
-/// NumPy's pairwise summation (contiguous float64), as used by `ndarray.sum`.
-pub fn np_sum(a: &[f64]) -> f64 {
-    let n = a.len();
-    if n < 8 {
-        let mut r = 0.0;
-        for &v in a { r += v; }
-        r
-    } else if n <= 128 {
-        let mut r = [0.0f64; 8];
-        r.copy_from_slice(&a[..8]);
-        let mut i = 8;
-        while i < n - (n % 8) {
-            for j in 0..8 { r[j] += a[i + j]; }
-            i += 8;
-        }
-        let mut res = ((r[0] + r[1]) + (r[2] + r[3])) + ((r[4] + r[5]) + (r[6] + r[7]));
-        while i < n { res += a[i]; i += 1; }
-        res
-    } else {
-        let mut n2 = n / 2;
-        n2 -= n2 % 8;
-        np_sum(&a[..n2]) + np_sum(&a[n2..])
-    }
-}
+pub use cr_numpy::np_sum;
 
 /// Banded `DtD` (rows: sup2 at [0][2..], sup1 at [1][1..], main at [2][..]).
 pub struct Band<'a> { pub sup2: &'a [f64], pub sup1: &'a [f64], pub main: &'a [f64] }

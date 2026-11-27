@@ -23,6 +23,7 @@ dependencies = [
  "cr-nmrsim",
  "cr-numpress",
  "cr-periodictable",
+ "cr-pymbar",
  "cr-pysmiles",
  "cr-pyteomics",
  "cr-pyutil",
@@ -46,6 +47,9 @@ version = "0.1.0"
 [[package]]
 name = "cr-chemotools"
 version = "0.1.0"
+dependencies = [
+ "cr-numpy",
+]
 
 [[package]]
 name = "cr-impedance"
@@ -85,8 +89,20 @@ name = "cr-numpress"
 version = "0.1.0"
 
 [[package]]
+name = "cr-numpy"
+version = "0.1.0"
+
+[[package]]
 name = "cr-periodictable"
 version = "0.1.0"
+
+[[package]]
+name = "cr-pymbar"
+version = "0.1.0"
+dependencies = [
+ "cr-numpy",
+ "rayon",
+]
 
 [[package]]
 name = "cr-pysmiles"
