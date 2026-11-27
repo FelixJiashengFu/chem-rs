@@ -13,6 +13,7 @@ mod nmrsim;
 mod pyteomics;
 mod chemotools;
 mod impedance;
+mod numpress;
 
 #[pymodule]
 fn _core(m: &Bound<'_, PyModule>) -> PyResult<()> {
@@ -29,5 +30,6 @@ fn _core(m: &Bound<'_, PyModule>) -> PyResult<()> {
     pyteomics::register(m)?;
     chemotools::register(m)?;
     impedance::register(m)?;
+    numpress::register(m)?;
     Ok(())
 }

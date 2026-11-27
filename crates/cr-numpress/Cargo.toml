@@ -1,0 +1,8 @@
+[package]
+name = "cr-numpress"
+description = "MS-Numpress (linear, pic, slof) codec, following the reference MSNumpress.cpp algorithm"
+version.workspace = true
+authors.workspace = true
+edition.workspace = true
+license = "Apache-2.0"
+publish = false

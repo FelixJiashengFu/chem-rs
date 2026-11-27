@@ -27,4 +27,5 @@ cr-nmrsim = { path = "../crates/cr-nmrsim" }
 cr-pyteomics = { path = "../crates/cr-pyteomics" }
 cr-chemotools = { path = "../crates/cr-chemotools" }
 cr-impedance = { path = "../crates/cr-impedance" }
+cr-numpress = { path = "../crates/cr-numpress" }
 num-complex = "0.4"

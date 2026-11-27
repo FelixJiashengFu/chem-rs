@@ -19,6 +19,7 @@ dependencies = [
  "cr-matchms",
  "cr-molmass",
  "cr-nmrsim",
+ "cr-numpress",
  "cr-periodictable",
  "cr-pysmiles",
  "cr-pyteomics",
@@ -60,6 +61,10 @@ version = "0.1.0"
 
 [[package]]
 name = "cr-nmrsim"
+version = "0.1.0"
+
+[[package]]
+name = "cr-numpress"
 version = "0.1.0"
 
 [[package]]
