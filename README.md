@@ -6,7 +6,7 @@
 [English](#english) · [中文](#中文)
 
 Companion to [thermokin-rs](https://github.com/FelixJiashengFu/thermokin-rs) (thermodynamics and kinetics).
-Maintained by **Fe ([@FelixJiashengFu](https://github.com/FelixJiashengFu))**.
+Maintained by **Fe ([@FelixJiashengFu](https://github.com/FelixJiashengFu))**; see [CONTRIBUTORS.md](CONTRIBUTORS.md).
 
 ---
 
@@ -414,4 +414,4 @@ maturin develop --release     # 在仓库根目录执行
 GPL/LGPL 的移植会放进独立 wheel，本 wheel 始终保持宽松许可。chem-rs 以 MIT 或 Apache-2.0 双许可发布（任选其一）；移植代码保留上游许可，
 见各 crate 的 `license` 字段与 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
 
-维护者：**Fe（[@FelixJiashengFu](https://github.com/FelixJiashengFu)）**。
+维护者：**Fe（[@FelixJiashengFu](https://github.com/FelixJiashengFu)）**，见 [CONTRIBUTORS.md](CONTRIBUTORS.md)。
