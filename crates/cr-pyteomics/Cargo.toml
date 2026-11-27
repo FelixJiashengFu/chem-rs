@@ -1,0 +1,8 @@
+[package]
+name = "cr-pyteomics"
+description = "Rust kernels for Pyteomics peptide mass, fragment, charge/pI and retention-time calculations"
+version.workspace = true
+authors.workspace = true
+edition.workspace = true
+license = "Apache-2.0"
+publish = false

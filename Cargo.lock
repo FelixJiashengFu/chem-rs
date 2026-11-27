@@ -19,6 +19,7 @@ dependencies = [
  "cr-nmrsim",
  "cr-periodictable",
  "cr-pysmiles",
+ "cr-pyteomics",
  "cr-pyutil",
  "cr-pyvalem",
  "cr-selfies",
@@ -53,6 +54,10 @@ version = "0.1.0"
 
 [[package]]
 name = "cr-pysmiles"
+version = "0.1.0"
+
+[[package]]
+name = "cr-pyteomics"
 version = "0.1.0"
 
 [[package]]
