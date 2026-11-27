@@ -3,11 +3,13 @@ use pyo3::prelude::*;
 
 mod selfies;
 mod molmass;
+mod periodictable;
 
 #[pymodule]
 fn _core(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add("__version__", env!("CARGO_PKG_VERSION"))?;
     selfies::register(m)?;
     molmass::register(m)?;
+    periodictable::register(m)?;
     Ok(())
 }

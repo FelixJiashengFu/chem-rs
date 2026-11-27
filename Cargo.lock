@@ -13,6 +13,7 @@ name = "chem-rs-py"
 version = "0.1.0"
 dependencies = [
  "cr-molmass",
+ "cr-periodictable",
  "cr-pyutil",
  "cr-selfies",
  "numpy",
@@ -22,6 +23,10 @@ dependencies = [
 
 [[package]]
 name = "cr-molmass"
+version = "0.1.0"
+
+[[package]]
+name = "cr-periodictable"
 version = "0.1.0"
 
 [[package]]
