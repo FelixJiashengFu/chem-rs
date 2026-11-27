@@ -1,0 +1,19 @@
+[build-system]
+requires = ["maturin>=1.7,<2"]
+build-backend = "maturin"
+
+[project]
+name = "chem-rs"
+version = "0.1.0"
+description = "Rust (PyO3) acceleration for the Python chemistry stack"
+readme = "README.md"
+license = "MIT AND Apache-2.0 AND BSD-3-Clause"
+authors = [{ name = "Fe (@FelixJiashengFu)" }]
+requires-python = ">=3.10"
+dependencies = ["numpy>=1.24"]
+
+[tool.maturin]
+manifest-path = "python/Cargo.toml"
+python-source = "python"
+module-name = "chem_rs._core"
+features = ["pyo3/extension-module"]

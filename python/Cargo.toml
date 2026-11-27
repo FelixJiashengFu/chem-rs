@@ -1,0 +1,18 @@
+[package]
+name = "chem-rs-py"
+version.workspace = true
+authors.workspace = true
+edition.workspace = true
+license = "MIT AND Apache-2.0 AND BSD-3-Clause"
+publish = false
+
+[lib]
+name = "_core"
+crate-type = ["cdylib"]
+
+[dependencies]
+pyo3 = { version = "0.30", features = ["extension-module", "abi3-py310"] }
+numpy = "0.30"
+rayon.workspace = true
+cr-pyutil = { path = "../crates/cr-pyutil" }
+cr-selfies = { path = "../crates/cr-selfies" }

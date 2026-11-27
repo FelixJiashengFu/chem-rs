@@ -1,0 +1,11 @@
+[package]
+name = "cr-selfies"
+description = "Rust port of the SELFIES encoder/decoder (selfies 2.2.0)"
+version.workspace = true
+authors.workspace = true
+edition.workspace = true
+license = "Apache-2.0"
+publish = false
+
+[dependencies]
+smallvec = "1.13"
