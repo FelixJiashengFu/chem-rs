@@ -1,0 +1,8 @@
+[package]
+name = "cr-pysmiles"
+description = "Rust port of pysmiles' aromaticity correction, replaying networkx's iteration orders"
+version.workspace = true
+authors.workspace = true
+edition.workspace = true
+license = "Apache-2.0 AND BSD-3-Clause"
+publish = false

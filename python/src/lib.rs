@@ -7,6 +7,7 @@ mod periodictable;
 mod chemformula;
 mod pyvalem;
 mod chemlib;
+mod pysmiles;
 
 #[pymodule]
 fn _core(m: &Bound<'_, PyModule>) -> PyResult<()> {
@@ -17,5 +18,6 @@ fn _core(m: &Bound<'_, PyModule>) -> PyResult<()> {
     chemformula::register(m)?;
     pyvalem::register(m)?;
     chemlib::register(m)?;
+    pysmiles::register(m)?;
     Ok(())
 }

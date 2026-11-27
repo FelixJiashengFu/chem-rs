@@ -21,3 +21,4 @@ cr-periodictable = { path = "../crates/cr-periodictable" }
 cr-chemformula = { path = "../crates/cr-chemformula" }
 cr-pyvalem = { path = "../crates/cr-pyvalem" }
 cr-chemlib = { path = "../crates/cr-chemlib" }
+cr-pysmiles = { path = "../crates/cr-pysmiles" }
