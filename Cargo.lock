@@ -12,6 +12,7 @@ checksum = "f2032f911046de80f0a198e0901378627c33f59ea0ac00e363d481118bd70a53"
 name = "chem-rs-py"
 version = "0.1.0"
 dependencies = [
+ "cr-chemformula",
  "cr-molmass",
  "cr-periodictable",
  "cr-pyutil",
@@ -20,6 +21,10 @@ dependencies = [
  "pyo3",
  "rayon",
 ]
+
+[[package]]
+name = "cr-chemformula"
+version = "0.1.0"
 
 [[package]]
 name = "cr-molmass"

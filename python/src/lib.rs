@@ -4,6 +4,7 @@ use pyo3::prelude::*;
 mod selfies;
 mod molmass;
 mod periodictable;
+mod chemformula;
 
 #[pymodule]
 fn _core(m: &Bound<'_, PyModule>) -> PyResult<()> {
@@ -11,5 +12,6 @@ fn _core(m: &Bound<'_, PyModule>) -> PyResult<()> {
     selfies::register(m)?;
     molmass::register(m)?;
     periodictable::register(m)?;
+    chemformula::register(m)?;
     Ok(())
 }

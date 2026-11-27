@@ -1,0 +1,8 @@
+[package]
+name = "cr-chemformula"
+description = "Rust port of chemformula's formula clean-up, bracket resolution and element counting"
+version.workspace = true
+authors.workspace = true
+edition.workspace = true
+license = "MIT"
+publish = false
