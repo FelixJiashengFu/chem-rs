@@ -5,14 +5,14 @@ the code it ports; the original copyright notices are reproduced here.
 
 | Crate | Ported from | Copyright | Licence |
 |---|---|---|---|
-| `cr-selfies` | SELFIES 2.2.0 | © The Matter Lab (Aspuru-Guzik group) and contributors | Apache-2.0 |
+| `cr-selfies` | SELFIES 2.2.0 | Mario Krenn, Alston Lo, Robert Pollice and contributors | Apache-2.0 |
 | `cr-molmass` | molmass 2026.11.1 | © Christoph Gohlke | BSD-3-Clause |
 | `cr-periodictable` | periodictable 2.1.0 | Paul Kienzle and contributors | public domain |
-| `cr-chemformula` | chemformula 1.5.1 | © molshape (Axel Müller) | MIT |
-| `cr-pyvalem` | PyValem 3.1.0 | © Christian Hill and contributors | Apache-2.0 |
-| `cr-chemlib` | chemlib 2.2.4 | © Hari Ravella and contributors | MIT |
-| `cr-pysmiles` | pysmiles 2.1.1 | © Peter C. Kroon and contributors | Apache-2.0 |
-| `cr-pysmiles` | networkx 3.x (`max_weight_matching`, `biconnected_components`, `cycle_basis`, `simple_cycles`) | © NetworkX Developers (Aric Hagberg, Dan Schult, Pieter Swart); matching code after Joris van Rantwijk | BSD-3-Clause |
+| `cr-chemformula` | chemformula 1.5.1 | © 2021 Axel Müller | MIT |
+| `cr-pyvalem` | PyValem 3.1.0 | © 2012–2026 Christian Hill and Martin Haničinec | Apache-2.0 |
+| `cr-chemlib` | chemlib 2.2.4 | Hari Ambethkar and contributors | MIT |
+| `cr-pysmiles` | pysmiles 2.1.1 | P. C. Kroon and contributors | Apache-2.0 |
+| `cr-pysmiles` | networkx 3.x (`max_weight_matching`, `biconnected_components`, `cycle_basis`, `simple_cycles`) | NetworkX Developers (Aric Hagberg and contributors) | BSD-3-Clause |
 | `cr-pyvalem`, `cr-periodictable` | grammar semantics of pyparsing 3.x | © Paul McGuire | MIT |
 | `cr-selfies`, `cr-pysmiles` | CPython `set` table behaviour (Objects/setobject.c) | © Python Software Foundation | PSF-2.0 |
 

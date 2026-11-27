@@ -13,9 +13,12 @@ name = "chem-rs-py"
 version = "0.1.0"
 dependencies = [
  "cr-chemformula",
+ "cr-chemlib",
  "cr-molmass",
  "cr-periodictable",
+ "cr-pysmiles",
  "cr-pyutil",
+ "cr-pyvalem",
  "cr-selfies",
  "numpy",
  "pyo3",
@@ -27,11 +30,19 @@ name = "cr-chemformula"
 version = "0.1.0"
 
 [[package]]
+name = "cr-chemlib"
+version = "0.1.0"
+
+[[package]]
 name = "cr-molmass"
 version = "0.1.0"
 
 [[package]]
 name = "cr-periodictable"
+version = "0.1.0"
+
+[[package]]
+name = "cr-pysmiles"
 version = "0.1.0"
 
 [[package]]
@@ -42,6 +53,10 @@ dependencies = [
  "pyo3",
  "rayon",
 ]
+
+[[package]]
+name = "cr-pyvalem"
+version = "0.1.0"
 
 [[package]]
 name = "cr-selfies"
