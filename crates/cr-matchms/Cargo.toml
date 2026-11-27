@@ -1,0 +1,8 @@
+[package]
+name = "cr-matchms"
+description = "Rust port of matchms' greedy cosine and modified-cosine spectrum similarity"
+version.workspace = true
+authors.workspace = true
+edition.workspace = true
+license = "Apache-2.0"
+publish = false

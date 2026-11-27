@@ -8,6 +8,7 @@ mod chemformula;
 mod pyvalem;
 mod chemlib;
 mod pysmiles;
+mod matchms;
 
 #[pymodule]
 fn _core(m: &Bound<'_, PyModule>) -> PyResult<()> {
@@ -19,5 +20,6 @@ fn _core(m: &Bound<'_, PyModule>) -> PyResult<()> {
     pyvalem::register(m)?;
     chemlib::register(m)?;
     pysmiles::register(m)?;
+    matchms::register(m)?;
     Ok(())
 }
