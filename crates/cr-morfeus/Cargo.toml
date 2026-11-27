@@ -1,0 +1,11 @@
+[package]
+name = "cr-morfeus"
+description = "Rust kernels for MORFEUS steric descriptors (SASA, buried volume)"
+version.workspace = true
+authors.workspace = true
+edition.workspace = true
+license = "MIT"
+publish = false
+
+[dependencies]
+rayon = "1"

@@ -18,6 +18,7 @@ dependencies = [
  "cr-impedance",
  "cr-matchms",
  "cr-molmass",
+ "cr-morfeus",
  "cr-nmrsim",
  "cr-numpress",
  "cr-periodictable",
@@ -58,6 +59,13 @@ version = "0.1.0"
 [[package]]
 name = "cr-molmass"
 version = "0.1.0"
+
+[[package]]
+name = "cr-morfeus"
+version = "0.1.0"
+dependencies = [
+ "rayon",
+]
 
 [[package]]
 name = "cr-nmrsim"
