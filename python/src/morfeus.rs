@@ -1,4 +1,4 @@
-use numpy::{PyArray1, PyArray2, PyReadonlyArray2, PyReadonlyArray1, PyArrayMethods, IntoPyArray};
+use numpy::{PyArray1, PyArray2, PyReadonlyArray2, PyReadonlyArray1, IntoPyArray};
 use pyo3::prelude::*;
 
 fn rows(a: &PyReadonlyArray2<f64>) -> Vec<[f64; 3]> {
