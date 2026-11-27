@@ -16,3 +16,4 @@ numpy = "0.30"
 rayon.workspace = true
 cr-pyutil = { path = "../crates/cr-pyutil" }
 cr-selfies = { path = "../crates/cr-selfies" }
+cr-molmass = { path = "../crates/cr-molmass" }
