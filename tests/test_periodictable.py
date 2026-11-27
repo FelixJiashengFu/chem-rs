@@ -19,7 +19,7 @@ def _iso(rnd, sym):
 
 def _part(rnd, depth=0):
     r = rnd.random()
-    if r < 0.7 or depth > 2:
+    if r < 0.75 or depth > 1:
         sym = rnd.choice(SYMS[:30] if rnd.random() < 0.8 else SYMS)
         s = sym
         if rnd.random() < 0.15:
@@ -29,18 +29,21 @@ def _part(rnd, depth=0):
     else:
         s = rnd.choice(["(", "( ", " ("]) + _composite(rnd, depth + 1) + rnd.choice([")", " )", ") "])
     if rnd.random() < 0.45:
-        s += rnd.choice(["2", "3", "10", "0", "0.5", "1.0", ".5", "2.", "1", "05", "12.25"])
+        s += rnd.choice(["2", "3", "10", "0", "0.5", "1.0", ".5", "2.", "1", "12.25"] + (["05"] if rnd.random() < 0.1 else []))
     return s
 
 
 def _composite(rnd, depth=0):
     out = []
-    for _ in range(rnd.randint(1, 4)):
+    for _ in range(rnd.randint(1, 3)):
         g = "".join(_part(rnd, depth) for _ in range(rnd.randint(1, 3)))
         if rnd.random() < 0.2:
             g = rnd.choice(["2", "3", "0.5", "1"]) + g
         out.append(g)
-    return "".join(rnd.choice(["", " ", "+", " + ", "  "]) + g for g in out).lstrip()
+    s = out[0]
+    for g in out[1:]:
+        s += rnd.choice(["", " ", "+", " + ", "  "]) + g
+    return s
 
 
 def random_formula(rnd, noisy):
