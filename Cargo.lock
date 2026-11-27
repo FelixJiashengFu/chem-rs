@@ -27,6 +27,7 @@ dependencies = [
  "cr-pyutil",
  "cr-pyvalem",
  "cr-selfies",
+ "cr-xyz2graph",
  "num-complex",
  "numpy",
  "pyo3",
@@ -105,6 +106,13 @@ name = "cr-selfies"
 version = "0.1.0"
 dependencies = [
  "smallvec",
+]
+
+[[package]]
+name = "cr-xyz2graph"
+version = "0.1.0"
+dependencies = [
+ "rayon",
 ]
 
 [[package]]

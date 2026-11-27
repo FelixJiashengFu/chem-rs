@@ -21,9 +21,11 @@ the code it ports; the original copyright notices are reproduced here.
 | `cr-chemotools` | chemotools 0.5.0 (AsLS, AirPLS, ArPLS, Whittaker) | © 2026 Pau Cabaneros (with Niklas Zell) | MIT |
 | `cr-impedance` | impedance.py 1.7.1 (circuit elements) | © 2021 impedance.py developers | MIT |
 | `cr-numpress` | MS-Numpress format (reference `MSNumpress.cpp`) | © 2013 Johan Teleman | Apache-2.0 |
+| `cr-morfeus` | MORFEUS 0.8.0 (`SASA`, `BuriedVolume` point kernels) | © Kjell Jorner and contributors | MIT |
+| `cr-xyz2graph` | xyz2graph 3.5.1 (bond criterion) | © Mykola Zotko | ISC |
 | `cr-chemotools`, `cr-pyteomics` | NumPy pairwise summation, CPython `sum()` compensation | © NumPy Developers; © Python Software Foundation | BSD-3-Clause; PSF-2.0 |
 
-The full text of the Apache-2.0 licence is in `LICENSE-APACHE`; MIT in `LICENSE-MIT`. BSD-3-Clause terms: redistribution
+The full text of the Apache-2.0 licence is in `LICENSE-APACHE`; MIT in `LICENSE-MIT`. ISC terms: permission to use, copy, modify and distribute with or without fee is granted, provided the copyright notice and this permission notice appear in all copies. BSD-3-Clause terms: redistribution
 and use in source and binary forms, with or without modification, are permitted provided that (1) redistributions of
 source code retain the copyright notice, this list of conditions and the disclaimer; (2) redistributions in binary form
 reproduce them in the documentation; (3) neither the name of the copyright holder nor the names of its contributors may

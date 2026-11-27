@@ -1,0 +1,11 @@
+[package]
+name = "cr-xyz2graph"
+description = "Cell-list bond detection reproducing xyz2graph's distance criterion"
+version.workspace = true
+authors.workspace = true
+edition.workspace = true
+license = "ISC"
+publish = false
+
+[dependencies]
+rayon = "1"

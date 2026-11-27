@@ -29,4 +29,5 @@ cr-chemotools = { path = "../crates/cr-chemotools" }
 cr-impedance = { path = "../crates/cr-impedance" }
 cr-numpress = { path = "../crates/cr-numpress" }
 cr-morfeus = { path = "../crates/cr-morfeus" }
+cr-xyz2graph = { path = "../crates/cr-xyz2graph" }
 num-complex = "0.4"

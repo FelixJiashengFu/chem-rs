@@ -1,7 +1,7 @@
 # chem-rs
 
-**Rust acceleration for the Python chemistry stack: formulas, SMILES/SELFIES, mass spectrometry, NMR and spectroscopy, electrochemistry, and (in later batches) quantum-chemistry tooling, materials and biomolecules.**<br>
-**为 Python 化学生态提供 Rust 加速：化学式、SMILES/SELFIES、质谱、核磁与光谱、电化学，后续批次覆盖量化工具、材料与生物大分子。**
+**Rust acceleration for the Python chemistry stack: formulas, SMILES/SELFIES, mass spectrometry, NMR and spectroscopy, electrochemistry, quantum-chemistry tooling, and (in later batches) materials and biomolecules.**<br>
+**为 Python 化学生态提供 Rust 加速：化学式、SMILES/SELFIES、质谱、核磁与光谱、电化学、量化工具，后续批次覆盖材料与生物大分子。**
 
 [English](#english) · [中文](#中文)
 
@@ -65,6 +65,29 @@ so a Rust port would not pay back:
 | RamPy 0.6 (GPL-2) | SciPy sparse baselines (`als`, `arPLS`, `drPLS`) | candidate for the separate GPL wheel, reusing the chemotools Whittaker kernel |
 | cellpy, BEEP | pandas group-bys over cycler data | pandas-bound; no single hot loop |
 
+### Batch 3 coverage: quantum-chemistry and computational-chemistry tooling
+
+| Upstream (version tested) | Python module | What runs in Rust | Exactness | Upstream licence |
+|---|---|---|---|---|
+| [MORFEUS](https://github.com/digital-chemistry-laboratory/morfeus) 0.8 | `chem_rs.morfeus` | `SASA`: surface points, neighbour occlusion and per-atom sums; `BuriedVolume`: sphere grid (NumPy `linspace`/`meshgrid` order) and buried mask | identical points, masks, areas, volumes and octants | MIT |
+| [xyz2graph](https://github.com/zotko/xyz2graph) 3.5 | `chem_rs.xyz2graph` | bond detection: a cell list instead of the dense n × n distance matrix, each pair evaluated with xyz2graph's own expression | identical bonds, lengths and order | ISC |
+
+Most of this batch is glue around a quantum-chemistry program, and the program is where the time goes. Each library
+below was installed and timed on real inputs:
+
+| Library | Measured | Verdict |
+|---|---|---|
+| cclib 1.8 | 20–35 ms per Gaussian / ORCA log, spread over ~60 line-by-line `extract` branches | no single hot loop; a port would be a rewrite of every parser. Left as is |
+| GoodVibes 4.4 | ~100 ms per frequency job, mostly parsing and printing | negligible next to the frequency job itself |
+| geomeTRIC 1.1 | ~15 ms per step for internal-coordinate derivatives (76 atoms), cached | negligible next to a QM gradient |
+| PyBerny 0.7 (MPL-2.0), Sella 2.6 (LGPL) | < 10 ms per optimiser step | same; not worth a separate wheel |
+| QCElemental 0.51, Basis Set Exchange 0.12 | ~1 ms per molecule operation; ~8 ms per basis lookup (JSON read) | I/O and validation bound |
+| IOData 1.0 (GPL-3) | NumPy reads of fchk / molden / wfn | already vectorised |
+| ASE 3.29 (LGPL) | `neighbor_list` 17 ms and EMT forces 78 ms for 2,048 Cu atoms; extxyz read 31 ms for 20 × 2,048 atoms | `neighbor_list` is already C; EMT and extxyz are candidates for the separate LGPL wheel |
+| MORFEUS `ConeAngle`, `SolidAngle` | 3–60 ms per ligand | candidate for a later batch (exact cone search) |
+| ccinput 1.12 | 0.4 ms to write a Gaussian input for 60 atoms | string templating; nothing to gain |
+| pysisyphus (GPL-3) | not profiled: an optimiser / IRC driver around external QM codes, like geomeTRIC | same verdict as geomeTRIC |
+
 ### Additions beyond a straight port
 
 | Module | New | Notes |
@@ -79,11 +102,12 @@ so a Rust port would not pay back:
 | `nmrsim` | `qm_spinsystem_batch` | many spin systems in parallel |
 | `pyteomics` | `calculate_mass_batch`, `fast_mass_batch`, `fast_mass2_batch`, `pI_batch`, `charge_batch`, `calculate_RT_batch` | NumPy arrays for whole digests, bit-identical to the per-peptide calls |
 | `impedance` | `simulate(circuit, parameter_sets, f)` | thousands of parameter sets per call (sweeps, Monte-Carlo error propagation) |
+| `xyz2graph` | `bonds(xyz, radii)` | bonded index pairs as NumPy arrays; 100,000 atoms in about half a second |
 | `numpress` | encoders and decoders | write and read MS-Numpress without a C compiler |
 
 ### Validation
 
-`tests/` (724 test cases) runs the installed upstream library and chem-rs on the same inputs and compares the
+`tests/` (850 test cases) runs the installed upstream library and chem-rs on the same inputs and compares the
 **complete observable result**: values, value types, key order, object identity where upstream shares objects,
 exception types and messages, and log records.
 
@@ -103,6 +127,8 @@ exception types and messages, and log records.
 | chemotools | synthetic Raman-like spectra, 9 parameter sets, tiny widths, sparse solver, `n_jobs` | corrected spectra and warm-start weights; sklearn `get_params`/`clone` |
 | impedance.py | 9 circuits with all built-in elements, constants, custom elements, bad inputs | evaluations and fits (bit-identical), `simulate` (1e-12) |
 | MS-Numpress | round trips, pymzML's reference decoder, corrupt input, an end-to-end numpress mzML read through pymzML | values and errors |
+| xyz2graph | random molecules of 1–1,500 atoms at three densities, a lattice with pairs exactly on the bond threshold, duplicate atoms, a far outlier, `set_element_radius`, `remove` | bonds, lengths and order (exact) |
+| MORFEUS | 14 RDKit-embedded ligands (phosphines, NHC, pyridine, water, a lone He) on Pd, 3 parameter sets each | areas, volumes, point arrays, masks, sphere attributes, octants (exact) |
 
 ### Benchmarks
 
@@ -138,6 +164,11 @@ raw numbers in [`bench/RESULTS.md`](bench/RESULTS.md).
 | chemotools | ArPls().transform | 200 × 1,000 spectra | 521 ms | 44.8 ms | – | 12× | – |
 | impedance.py | circuit_fit, R-p(R-Wo,CPE)-L | 70 frequencies | 120 ms | 17.5 ms | – | 7× | – |
 | impedance.py | evaluate parameter sets | 2,000 sets × 70 freq | 1.55 s | 194 ms | 5.22 ms | 8× | 296× |
+| MORFEUS | SASA(elements, coords) | 14 ligands + Pd | 598 ms | 163 ms | – | 4× | – |
+| MORFEUS | BuriedVolume(..., 1) | 14 ligands + Pd | 503 ms | 103 ms | – | 5× | – |
+| xyz2graph | MolGraph().read_xyz | 1,000 atoms | 28.7 ms | 4.86 ms | – | 6× | – |
+| xyz2graph | MolGraph().read_xyz | 5,000 atoms | 912 ms | 18.2 ms | – | 50× | – |
+| xyz2graph | MolGraph().read_xyz | 100,000 atoms | needs 240 GB | 540 ms | – | – | – |
 | pymzML | MS-Numpress linear decode | 5,000 values | 12.7 ms | 73.7 µs | – | 173× | – |
 
 The chemlib, mendeleev and Pint numbers come from removing repeated work (a pandas lookup per atom, an ORM query
@@ -145,7 +176,10 @@ per call, unit bookkeeping per scalar), not from Rust arithmetic, and are labell
 less because the result has to be a networkx graph: building it is now most of the remaining time.
 The Pyteomics drop-ins gain 3–16× per call (the rest is Python call overhead and building `Composition`
 objects); the batch functions are where Rust shows. impedance.py's 7× fit speed-up is with bit-identical
-iterates; `simulate()` is the Rust evaluator.
+iterates; `simulate()` is the Rust evaluator. MORFEUS gains 4–5× end to end: the Rust part is now a few
+milliseconds, and what remains is MORFEUS's own setup (radii, element conversion, Python objects). xyz2graph's
+upstream cost grows with n² in time and memory; its rows come from `bench/bench_xyz2graph.py`, run in a separate
+environment because xyz2graph pins an older networkx.
 
 ### Install
 
@@ -158,8 +192,8 @@ Each module imports its upstream library, so install the ones you use (`pip inst
 
 ### Roadmap
 
-Batches 1 (formulas, line notations) and 2 (mass spectrometry, NMR and spectroscopy, electrochemistry) are in this
-release. Batches 3–6 (quantum-chemistry tooling, materials, biomolecules and free energy, pure-Python
+Batches 1 (formulas, line notations), 2 (mass spectrometry, NMR and spectroscopy, electrochemistry) and 3
+(quantum-chemistry tooling) are in this release. Batches 4–6 (materials, biomolecules and free energy, pure-Python
 cheminformatics) are planned in the project roadmap.
 GPL and LGPL ports will ship as separate wheels so that this one stays permissively licensed.
 
@@ -213,27 +247,45 @@ nmrglue（NumPy FFT/相位/基线，读文件用 `numpy.fromfile`）、lmfit（�
 galvani（GPL-3，NumPy 结构化 dtype 读取，已向量化；如需会放入独立 GPL wheel）、RamPy（GPL-2，SciPy 稀疏基线；可复用 chemotools 的 Whittaker 内核放入独立 GPL wheel）、
 cellpy 与 BEEP（pandas 分组运算，没有单一热点）。
 
+### 第 3 批：量子化学与计算化学工具
+
+| 上游库（测试版本） | Python 模块 | 在 Rust 中运行的部分 | 一致性 | 上游许可 |
+|---|---|---|---|---|
+| MORFEUS 0.8 | `chem_rs.morfeus` | `SASA`：表面点、邻近原子遮挡与逐原子求和；`BuriedVolume`：球形网格（按 NumPy `linspace`/`meshgrid` 顺序）与埋藏掩码 | 点、掩码、面积、体积、卦限完全一致 | MIT |
+| xyz2graph 3.5 | `chem_rs.xyz2graph` | 成键判断：用格子链表代替稠密 n × n 距离矩阵，每对原子用 xyz2graph 自己的表达式计算 | 键、键长、顺序完全一致 | ISC |
+
+这一批大多是量化程序外围的胶水代码，时间花在量化程序本身。以下各库均已安装并用真实输入实测：
+cclib（每个 Gaussian/ORCA 日志 20–35 ms，分散在约 60 个逐行 `extract` 分支里，没有单一热点，移植等于重写全部解析器，保持原样）、
+GoodVibes（每个频率任务约 100 ms，主要是解析和打印，相对频率计算本身可忽略）、geomeTRIC（76 原子内坐标导数每步约 15 ms 且有缓存，相对量化梯度可忽略）、
+PyBerny（MPL-2.0）与 Sella（LGPL）（每步优化 < 10 ms）、QCElemental 与 Basis Set Exchange（每次分子操作约 1 ms，每次基组查询约 8 ms，受 I/O 与校验限制）、
+IOData（GPL-3，fchk/molden/wfn 用 NumPy 读取，已向量化）、ASE（LGPL；2,048 个 Cu 原子的 `neighbor_list` 17 ms 已是 C 实现，EMT 力 78 ms、
+20 × 2,048 原子 extxyz 读取 31 ms，可放入独立 LGPL wheel）、MORFEUS 的 `ConeAngle`/`SolidAngle`（每个配体 3–60 ms，留待后续批次做精确锥角搜索）、ccinput（60 原子的 Gaussian 输入 0.4 ms，只是字符串模板）、pysisyphus（GPL-3，未实测；和 geomeTRIC 一样是外部量化程序的优化/IRC 驱动）。
+
 ### 新增功能
 
 `selfies` 的多线程批量编解码与 NumPy 标签矩阵；`molmass`、`pyvalem`、`chemlib` 的批量质量接口（chemlib 的批量结果按其原子顺序累加，逐位一致）；
 `pyvalem.parse_batch` 并行返回真正的 `Formula` 对象；`mendeleev.properties()` 一次取多元素 × 多列；`pint.converter()` 供热循环使用。
+第 3 批：`xyz2graph.bonds()` 直接返回成键原子对的 NumPy 数组，十万原子约半秒。
 第 2 批：`matchms` 多核全对全相似度矩阵；`nmrsim.qm_spinsystem_batch` 并行模拟多个自旋体系；`pyteomics` 的一组批量函数（整个酶切产物一次算出质量、pI、电荷、保留时间，
 与逐条调用逐位一致）；`impedance.simulate()` 一次计算上千组参数（参数扫描、蒙特卡洛误差传递）；`numpress` 编解码器，无需 C 编译器即可读写 MS-Numpress。
 
 ### 验证
 
-`tests/`（724 个测试用例）在同样的输入上分别调用已安装的上游库和 chem-rs，比较**全部可观察结果**：数值、类型、键顺序、
+`tests/`（850 个测试用例）在同样的输入上分别调用已安装的上游库和 chem-rs，比较**全部可观察结果**：数值、类型、键顺序、
 上游共享对象时的对象身份、异常类型与信息、日志记录。语料包括 RDKit wheel 自带数据中的约 3,500 个真实分子（规范、凯库勒式、随机原子顺序）、
 数千个随机生成与随机破坏的化学式和 SMILES（严格与非严格模式），以及节点编号任意的随机图。
 第 2 批另有：随机与网格对齐的质谱（平局、贴近容差的峰）、1–7 自旋随机体系与简并体系、约 5,000 条随机与破损肽段（含 B/J/O/U/X/Z、自定义组成、6 套 pK、7 套保留系数）、
 合成拉曼谱、9 种等效电路（全部内置元件、常量、自定义元件、错误输入），以及经 pymzML 端到端读取的 numpress mzML 文件。
+第 3 批：14 个由 RDKit 嵌入、配位到 Pd 上的配体（膦、NHC、吡啶、水、单个 He），每个 3 组参数，逐项精确比较面积、体积、点阵、掩码、球属性与卦限；xyz2graph：1–1,500 原子、三种密度的随机分子，键长恰好落在阈值上的晶格、重复原子、远处离群原子，以及 `set_element_radius`、`remove`，键、键长与顺序完全一致。
 
 ### 基准
 
 见上方英文表格（同一组输入；“批量”使用测试机全部 4 个核心；取 3 轮最小值；用 `python bench/run_benchmarks.py` 复现）。
 chemlib、mendeleev、Pint 的加速来自去掉重复工作（每个原子一次 pandas 查询、每次调用一次 ORM 查询、每个标量一次单位簿记），
 不是来自 Rust 运算，表中已如实标注。PySMILES 加速较小，是因为结果必须是 networkx 图，构建这个图现在占了剩余时间的大部分。
-Pyteomics 的原位替换每次调用快 3–16 倍（剩下的是 Python 调用开销和构建 `Composition` 对象），批量函数才体现 Rust 的速度；impedance.py 的拟合快 7 倍且迭代过程逐位相同，`simulate()` 是 Rust 求值器。
+Pyteomics 的原位替换每次调用快 3–16 倍（剩下的是 Python 调用开销和构建 `Composition` 对象），批量函数才体现 Rust 的速度；MORFEUS 端到端快 4–5 倍：Rust 部分只剩几毫秒，其余是 MORFEUS 自身的准备工作（半径、元素转换、Python 对象）。
+xyz2graph 上游的时间和内存都随 n² 增长：5,000 原子快 50 倍，100,000 原子上游需要 240 GB 内存，chem-rs 约 0.5 秒（`bench/bench_xyz2graph.py`，因 xyz2graph 锁定旧版 networkx 需在独立环境运行）。
+impedance.py 的拟合快 7 倍且迭代过程逐位相同，`simulate()` 是 Rust 求值器。
 
 ### 安装
 
@@ -244,7 +296,7 @@ maturin develop --release     # 在仓库根目录执行
 
 ### 路线图与许可
 
-本次发布包含第 1 批（化学式、线性表示法）和第 2 批（质谱、核磁与光谱、电化学）；第 3–6 批（量化工具、材料、生物大分子与自由能、纯 Python 化学信息学）见项目路线图。
+本次发布包含第 1 批（化学式、线性表示法）、第 2 批（质谱、核磁与光谱、电化学）和第 3 批（量化工具）；第 4–6 批（材料、生物大分子与自由能、纯 Python 化学信息学）见项目路线图。
 GPL/LGPL 的移植会放进独立 wheel，本 wheel 始终保持宽松许可。chem-rs 以 MIT 或 Apache-2.0 双许可发布（任选其一）；移植代码保留上游许可，
 见各 crate 的 `license` 字段与 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
 

@@ -15,6 +15,7 @@ mod chemotools;
 mod impedance;
 mod numpress;
 mod morfeus;
+mod xyz2graph;
 
 #[pymodule]
 fn _core(m: &Bound<'_, PyModule>) -> PyResult<()> {
@@ -33,5 +34,6 @@ fn _core(m: &Bound<'_, PyModule>) -> PyResult<()> {
     impedance::register(m)?;
     numpress::register(m)?;
     morfeus::register(m)?;
+    xyz2graph::register(m)?;
     Ok(())
 }
