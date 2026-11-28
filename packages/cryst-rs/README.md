@@ -7,11 +7,11 @@ A themed front door to [chem-rs](../../README.md): it installs `chem-rs` and exp
 one name. The modules are the same objects as in `chem_rs`, so results, tests and benchmarks are those in the main README.<br>
 这是 chem-rs 的主题入口：安装 `chem-rs`，并以一个名字提供其中相关的模块；模块与 `chem_rs` 中完全相同，结果、测试与基准见主 README。
 
-| Module | Same as |
-|---|---|
-| `cryst_rs.jarvis` | `chem_rs.jarvis` |
-| `cryst_rs.matminer` | `chem_rs.matminer` |
-| `cryst_rs.pymatgen` | `chem_rs.pymatgen` |
+| Module 模块 | Same as 等同于 | What it does | 功能 |
+|---|---|---|---|
+| `cryst_rs.jarvis` | `chem_rs.jarvis` | JARVIS-Tools CFID `NeighborsAnalysis` (neighbour, angle, dihedral distributions) in Rust, 97–190× | JARVIS-Tools 的 CFID `NeighborsAnalysis`（邻居、键角、二面角分布），Rust 实现，97–190× |
+| `cryst_rs.matminer` | `chem_rs.matminer` | matminer RDF and partial RDF featurizers from pymatgen's compiled neighbour list, 77–82× | matminer 的 RDF 与偏 RDF 特征，基于 pymatgen 编译的邻居列表，77–82× |
+| `cryst_rs.pymatgen` | `chem_rs.pymatgen` | pymatgen XRD / neutron diffraction crystal families without the pairwise permutation test, 3× | pymatgen XRD/中子衍射晶面族，免去两两置换比较，3× |
 
 ```python
 import cryst_rs

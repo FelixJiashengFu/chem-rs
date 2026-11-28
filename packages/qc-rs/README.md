@@ -7,10 +7,10 @@ A themed front door to [chem-rs](../../README.md): it installs `chem-rs` and exp
 one name. The modules are the same objects as in `chem_rs`, so results, tests and benchmarks are those in the main README.<br>
 这是 chem-rs 的主题入口：安装 `chem-rs`，并以一个名字提供其中相关的模块；模块与 `chem_rs` 中完全相同，结果、测试与基准见主 README。
 
-| Module | Same as |
-|---|---|
-| `qc_rs.morfeus` | `chem_rs.morfeus` |
-| `qc_rs.xyz2graph` | `chem_rs.xyz2graph` |
+| Module 模块 | Same as 等同于 | What it does | 功能 |
+|---|---|---|---|
+| `qc_rs.morfeus` | `chem_rs.morfeus` | MORFEUS SASA and buried volume (identical points, masks, volumes), 4–5× | MORFEUS 的 SASA 与埋藏体积（点、掩码、体积完全一致），4–5× |
+| `qc_rs.xyz2graph` | `chem_rs.xyz2graph` | xyz2graph bond detection with a cell list, 6–50×; 100,000 atoms in 0.5 s | xyz2graph 成键判断改用格子链表，6–50×；10 万原子 0.5 秒 |
 
 ```python
 import qc_rs
