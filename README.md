@@ -39,7 +39,7 @@ the reason they are left alone. Every library, with its tier, is in [docs/LIBRAR
 | [JARVIS-Tools](https://pypi.org/project/jarvis-tools/) | NIST JARVIS toolkit for materials data and simulations. | Rust port | `chem_rs.jarvis` | 97–190× | CFID `NeighborsAnalysis` |
 | [matchms](https://pypi.org/project/matchms/) | Import, clean and compare mass spectra. | Rust port | `chem_rs.matchms` | 129–201× | cosine / modified cosine, all-vs-all |
 | [molmass](https://pypi.org/project/molmass/) | Molecular mass, elemental composition and mass distribution. | Rust port | `chem_rs.molmass` | 6–31× (batch 20×) | parser, masses, isotope spectrum |
-| [MORFEUS](https://pypi.org/project/morfeus-ml/) | Steric and electronic descriptors (buried volume, Sterimol, cone angle...). | Rust port | `chem_rs.morfeus` | 4–5× | SASA and buried volume |
+| [MORFEUS](https://pypi.org/project/morfeus-ml/) | Steric and electronic descriptors (buried volume, Sterimol, cone angle...). | Rust port | `chem_rs.morfeus` | 4–5×; cone angle 52–80× | SASA, buried volume, cone angle, solid angle |
 | [nmrsim](https://pypi.org/project/nmrsim/) | Simulates NMR spectra from chemical shifts and couplings. | Rust port | `chem_rs.nmrsim` | 15–296× | second-order spin simulation |
 | [periodictable](https://pypi.org/project/periodictable/) | Periodic table with masses, isotopes, X-ray/neutron data. | Rust port | `chem_rs.periodictable` | 38× | compound formula grammar |
 | [pymbar](https://pypi.org/project/pymbar/) | MBAR/BAR estimators for free energies. | Rust port | `chem_rs.pymbar` | 8–11× | timeseries: inefficiency, equilibration, decorrelation |
@@ -141,7 +141,7 @@ so a Rust port would not pay back:
 
 | Upstream (version tested) | Python module | What runs in Rust | Exactness | Upstream licence |
 |---|---|---|---|---|
-| [MORFEUS](https://github.com/digital-chemistry-laboratory/morfeus) 0.8 | `chem_rs.morfeus` | `SASA`: surface points, neighbour occlusion and per-atom sums; `BuriedVolume`: sphere grid (NumPy `linspace`/`meshgrid` order) and buried mask | identical points, masks, areas, volumes and octants | MIT |
+| [MORFEUS](https://github.com/digital-chemistry-laboratory/morfeus) 0.8 | `chem_rs.morfeus` | `SASA`: surface points, neighbour occlusion and per-atom sums; `BuriedVolume`: sphere grid (NumPy `linspace`/`meshgrid` order) and buried mask; `ConeAngle`: the exact one-, two- and three-atom cone search (MORFEUS's default needs `libconeangle`, which has no wheels, so most installs run the slow Python search), with the winning cone rebuilt by MORFEUS's own functions; `SolidAngle`: all atoms' shadow tests in one pass | identical points, masks, areas, volumes and octants; identical cone angles, axes and tangent atoms; identical solid angles, G and masks | MIT |
 | [xyz2graph](https://github.com/zotko/xyz2graph) 3.5 | `chem_rs.xyz2graph` | bond detection: a cell list instead of the dense n × n distance matrix, each pair evaluated with xyz2graph's own expression | identical bonds, lengths and order | ISC |
 
 Most of this batch is glue around a quantum-chemistry program, and the program is where the time goes. Each library
@@ -156,7 +156,6 @@ below was installed and timed on real inputs:
 | QCElemental 0.51, Basis Set Exchange 0.12 | ~1 ms per molecule operation; ~8 ms per basis lookup (JSON read) | I/O and validation bound |
 | IOData 1.0 (GPL-3) | NumPy reads of fchk / molden / wfn | already vectorised |
 | ASE 3.29 (LGPL) | `neighbor_list` 17 ms and EMT forces 78 ms for 2,048 Cu atoms; extxyz read 31 ms for 20 × 2,048 atoms | `neighbor_list` is already C; EMT and extxyz are candidates for the separate LGPL wheel |
-| MORFEUS `ConeAngle`, `SolidAngle` | 3–60 ms per ligand | candidate for a later batch (exact cone search) |
 | ccinput 1.12 | 0.4 ms to write a Gaussian input for 60 atoms | string templating; nothing to gain |
 | pysisyphus (GPL-3) | not profiled: an optimiser / IRC driver around external QM codes, like geomeTRIC | same verdict as geomeTRIC |
 
@@ -253,7 +252,7 @@ exception types and messages, and log records.
 | ProLIF | the bundled trajectory, 4 fingerprint settings (tolerance, CSD radii, counts), a missing radius; RDKit's distance on 20,000 random pairs | fingerprints and metadata (exact) |
 | JARVIS-Tools | Si, NaCl, a perturbed perovskite and three random triclinic cells with mixed species; default and custom cut-offs; `max_n` truncation; `CFID` through `install()` | every `nbor_list` array and dict, warnings, RDF / ADF / DDF (exact) |
 | matminer, pymatgen | 7 structures (cubic, hexagonal, tetragonal, triclinic, perturbed supercell, oxidation states), 3 RDF and 2 PRDF settings, XRD (Cu, Mo) and neutron patterns, 50 random hkl lists | features, patterns, families (exact) |
-| MORFEUS | 14 RDKit-embedded ligands (phosphines, NHC, pyridine, water, a lone He) on Pd, 3 parameter sets each | areas, volumes, point arrays, masks, sphere attributes, octants (exact) |
+| MORFEUS | 14 RDKit-embedded ligands (phosphines, NHC, pyridine, water, a lone He) on Pd, 3 parameter sets each; for cone and solid angles also 20 phosphines and other ligands in 3 conformers and 160 RDKit-corpus molecules, exactly symmetric fans (ties everywhere), clashes, custom radii and densities | areas, volumes, point arrays, masks, sphere attributes, octants; cone angle, axis, tangent atoms, pruned atoms, warnings; solid angle, G and mask (all exact) |
 
 ### Benchmarks
 
@@ -292,6 +291,9 @@ raw numbers in [`bench/RESULTS.md`](bench/RESULTS.md).
 | pymzML | MS-Numpress linear decode | 5,000 values | 16 ms | 95 µs | – | 169× | – |
 | MORFEUS | SASA(elements, coords) | 14 ligands + Pd | 585 ms | 163 ms | – | 4× | – |
 | MORFEUS | BuriedVolume(..., 1) | 14 ligands + Pd | 539 ms | 105 ms | – | 5× | – |
+| MORFEUS | ConeAngle(..., method='internal') | 14 ligands + Pd | 392 ms | 7.55 ms | – | 52× | – |
+| MORFEUS | ConeAngle, P(tBu)3 | 1 ligand | 294 ms | 3.65 ms | – | 80× | – |
+| MORFEUS | SolidAngle(..., 1) | 14 ligands + Pd | 143 ms | 28.4 ms | – | 5× | – |
 | pymatgen | XRDCalculator().get_pattern | 216 atoms | 312 ms | 104 ms | – | 3× | – |
 | matminer | RadialDistributionFunction | 216 atoms, 20 Å | 1.57 s | 19.2 ms | – | 82× | – |
 | matminer | PartialRadialDistributionFunction | 216 atoms, 20 Å | 2.02 s | 26.2 ms | – | 77× | – |
@@ -309,8 +311,10 @@ per call, unit bookkeeping per scalar), not from Rust arithmetic, and are labell
 less because the result has to be a networkx graph: building it is now most of the remaining time.
 The Pyteomics drop-ins gain 3–16× per call (the rest is Python call overhead and building `Composition`
 objects); the batch functions are where Rust shows. impedance.py's 7× fit speed-up is with bit-identical
-iterates; `simulate()` is the Rust evaluator. MORFEUS gains 4–5× end to end: the Rust part is now a few
-milliseconds, and what remains is MORFEUS's own setup (radii, element conversion, Python objects). xyz2graph's
+iterates; `simulate()` is the Rust evaluator. MORFEUS gains 4–5× end to end on SASA and buried volume: the Rust part is now a few
+milliseconds, and what remains is MORFEUS's own setup (radii, element conversion, Python objects). The cone angle gains 50–80×
+because MORFEUS's Python search over atom triples disappears; a search whose decision sits within 1e-9 of one of
+MORFEUS's tolerances, or whose quadratic is ill-conditioned for a triple, uses MORFEUS's own numbers for that part. xyz2graph's
 upstream cost grows with n² in time and memory; its rows come from `bench/bench_xyz2graph.py`, run in a separate
 environment because xyz2graph pins an older networkx. JARVIS's `get_all_distributions` on a 216-atom cell takes
 19 s upstream and 0.1 s here (190×). The matminer and pymatgen gains come from skipping Python object construction and
@@ -377,7 +381,7 @@ Rust 路径覆盖不到的输入一律交回上游库处理，所以调用方除
 | [JARVIS-Tools](https://pypi.org/project/jarvis-tools/) | NIST JARVIS 材料数据与模拟工具包。 | Rust 移植 | `chem_rs.jarvis` | 97–190× | CFID `NeighborsAnalysis` |
 | [matchms](https://pypi.org/project/matchms/) | 质谱导入、清洗与相似度比较。 | Rust 移植 | `chem_rs.matchms` | 129–201× | cosine / modified cosine 全对全 |
 | [molmass](https://pypi.org/project/molmass/) | 分子质量、元素组成与同位素质量分布。 | Rust 移植 | `chem_rs.molmass` | 6–31× (批量 20×) | 解析、质量、同位素谱 |
-| [MORFEUS](https://pypi.org/project/morfeus-ml/) | 立体与电子描述符（埋藏体积、Sterimol、锥角等）。 | Rust 移植 | `chem_rs.morfeus` | 4–5× | SASA 与埋藏体积 |
+| [MORFEUS](https://pypi.org/project/morfeus-ml/) | 立体与电子描述符（埋藏体积、Sterimol、锥角等）。 | Rust 移植 | `chem_rs.morfeus` | 4–5×; 锥角 52–80× | SASA、埋藏体积、锥角、立体角 |
 | [nmrsim](https://pypi.org/project/nmrsim/) | 根据化学位移与耦合常数模拟 NMR 谱。 | Rust 移植 | `chem_rs.nmrsim` | 15–296× | 二阶自旋体系模拟 |
 | [periodictable](https://pypi.org/project/periodictable/) | 周期表：原子量、同位素、X 射线/中子数据。 | Rust 移植 | `chem_rs.periodictable` | 38× | 化学式语法 |
 | [pymbar](https://pypi.org/project/pymbar/) | MBAR/BAR 自由能估计。 | Rust 移植 | `chem_rs.pymbar` | 8–11× | 时间序列：统计低效率、平衡检测、去相关 |
@@ -469,7 +473,7 @@ cellpy 与 BEEP（pandas 分组运算，没有单一热点）。
 
 | 上游库（测试版本） | Python 模块 | 在 Rust 中运行的部分 | 一致性 | 上游许可 |
 |---|---|---|---|---|
-| MORFEUS 0.8 | `chem_rs.morfeus` | `SASA`：表面点、邻近原子遮挡与逐原子求和；`BuriedVolume`：球形网格（按 NumPy `linspace`/`meshgrid` 顺序）与埋藏掩码 | 点、掩码、面积、体积、卦限完全一致 | MIT |
+| MORFEUS 0.8 | `chem_rs.morfeus` | `SASA`：表面点、邻近原子遮挡与逐原子求和；`BuriedVolume`：球形网格（按 NumPy `linspace`/`meshgrid` 顺序）与埋藏掩码；`ConeAngle`：精确的单原子、双原子、三原子锥搜索（MORFEUS 默认要用 `libconeangle`，它没有 wheel，所以大多数安装跑的是很慢的 Python 搜索），胜出的锥再用 MORFEUS 自己的函数重建；`SolidAngle`：所有原子的遮挡判断一次完成 | 点、掩码、面积、体积、卦限完全一致；锥角、锥轴、切点原子完全一致；立体角、G 与掩码完全一致 | MIT |
 | xyz2graph 3.5 | `chem_rs.xyz2graph` | 成键判断：用格子链表代替稠密 n × n 距离矩阵，每对原子用 xyz2graph 自己的表达式计算 | 键、键长、顺序完全一致 | ISC |
 
 这一批大多是量化程序外围的胶水代码，时间花在量化程序本身。以下各库均已安装并用真实输入实测：
@@ -477,7 +481,7 @@ cclib（每个 Gaussian/ORCA 日志 20–35 ms，分散在约 60 个逐行 `extr
 GoodVibes（每个频率任务约 100 ms，主要是解析和打印，相对频率计算本身可忽略）、geomeTRIC（76 原子内坐标导数每步约 15 ms 且有缓存，相对量化梯度可忽略）、
 PyBerny（MPL-2.0）与 Sella（LGPL）（每步优化 < 10 ms）、QCElemental 与 Basis Set Exchange（每次分子操作约 1 ms，每次基组查询约 8 ms，受 I/O 与校验限制）、
 IOData（GPL-3，fchk/molden/wfn 用 NumPy 读取，已向量化）、ASE（LGPL；2,048 个 Cu 原子的 `neighbor_list` 17 ms 已是 C 实现，EMT 力 78 ms、
-20 × 2,048 原子 extxyz 读取 31 ms，可放入独立 LGPL wheel）、MORFEUS 的 `ConeAngle`/`SolidAngle`（每个配体 3–60 ms，留待后续批次做精确锥角搜索）、ccinput（60 原子的 Gaussian 输入 0.4 ms，只是字符串模板）、pysisyphus（GPL-3，未实测；和 geomeTRIC 一样是外部量化程序的优化/IRC 驱动）。
+20 × 2,048 原子 extxyz 读取 31 ms，可放入独立 LGPL wheel）、ccinput（60 原子的 Gaussian 输入 0.4 ms，只是字符串模板）、pysisyphus（GPL-3，未实测；和 geomeTRIC 一样是外部量化程序的优化/IRC 驱动）。
 
 ### 第 4 批：材料
 
@@ -525,14 +529,14 @@ CGRtools（已被 Chython 取代，在当前 Cython 下无法从源码构建）�
 数千个随机生成与随机破坏的化学式和 SMILES（严格与非严格模式），以及节点编号任意的随机图。
 第 2 批另有：随机与网格对齐的质谱（平局、贴近容差的峰）、1–7 自旋随机体系与简并体系、约 5,000 条随机与破损肽段（含 B/J/O/U/X/Z、自定义组成、6 套 pK、7 套保留系数）、
 合成拉曼谱、9 种等效电路（全部内置元件、常量、自定义元件、错误输入），以及经 pymzML 端到端读取的 numpress mzML 文件。
-第 3 批：14 个由 RDKit 嵌入、配位到 Pd 上的配体（膦、NHC、吡啶、水、单个 He），每个 3 组参数，逐项精确比较面积、体积、点阵、掩码、球属性与卦限；第 5 批：pymbar（三种相关时间的 AR(1) 序列、随机游走、趋于平衡的漂移、白噪声、整数值、常数尾、大偏移、2 与 3 个样本的序列，以及 `fast`、`mintime`、`nskip`、`conservative`、显式 `g`、互相关）与 ProLIF（自带轨迹、4 种指纹设置、缺失半径）全部逐位一致；第 4 批：JARVIS（Si、NaCl、扰动钙钛矿、三个混合元素的随机三斜晶胞、`max_n` 截断、经 `install()` 的 `CFID`）与 matminer/pymatgen（7 种结构、多组 RDF/PRDF 参数、Cu/Mo 靶 XRD 与中子衍射、50 组随机晶面指数）全部逐位一致；xyz2graph：1–1,500 原子、三种密度的随机分子，键长恰好落在阈值上的晶格、重复原子、远处离群原子，以及 `set_element_radius`、`remove`，键、键长与顺序完全一致。
+第 3 批：14 个由 RDKit 嵌入、配位到 Pd 上的配体（膦、NHC、吡啶、水、单个 He），每个 3 组参数，逐项精确比较面积、体积、点阵、掩码、球属性与卦限；锥角与立体角另用 20 种膦等配体的各 3 个构象、160 个 RDKit 语料分子、完全对称的扇形结构（处处平局）、原子重叠、自定义半径与点密度，锥角、锥轴、切点原子、剪枝后的原子、警告、立体角、G 与掩码全部完全一致；第 5 批：pymbar（三种相关时间的 AR(1) 序列、随机游走、趋于平衡的漂移、白噪声、整数值、常数尾、大偏移、2 与 3 个样本的序列，以及 `fast`、`mintime`、`nskip`、`conservative`、显式 `g`、互相关）与 ProLIF（自带轨迹、4 种指纹设置、缺失半径）全部逐位一致；第 4 批：JARVIS（Si、NaCl、扰动钙钛矿、三个混合元素的随机三斜晶胞、`max_n` 截断、经 `install()` 的 `CFID`）与 matminer/pymatgen（7 种结构、多组 RDF/PRDF 参数、Cu/Mo 靶 XRD 与中子衍射、50 组随机晶面指数）全部逐位一致；xyz2graph：1–1,500 原子、三种密度的随机分子，键长恰好落在阈值上的晶格、重复原子、远处离群原子，以及 `set_element_radius`、`remove`，键、键长与顺序完全一致。
 
 ### 基准
 
 见上方英文表格（同一组输入；“批量”使用测试机全部 4 个核心；取 3 轮最小值；用 `python bench/run_benchmarks.py` 复现）。
 chemlib、mendeleev、Pint 的加速来自去掉重复工作（每个原子一次 pandas 查询、每次调用一次 ORM 查询、每个标量一次单位簿记），
 不是来自 Rust 运算，表中已如实标注。PySMILES 加速较小，是因为结果必须是 networkx 图，构建这个图现在占了剩余时间的大部分。
-Pyteomics 的原位替换每次调用快 3–16 倍（剩下的是 Python 调用开销和构建 `Composition` 对象），批量函数才体现 Rust 的速度；MORFEUS 端到端快 4–5 倍：Rust 部分只剩几毫秒，其余是 MORFEUS 自身的准备工作（半径、元素转换、Python 对象）。
+Pyteomics 的原位替换每次调用快 3–16 倍（剩下的是 Python 调用开销和构建 `Composition` 对象），批量函数才体现 Rust 的速度；MORFEUS 的 SASA 与埋藏体积端到端快 4–5 倍：Rust 部分只剩几毫秒，其余是 MORFEUS 自身的准备工作（半径、元素转换、Python 对象）；锥角快 50–80 倍，因为 MORFEUS 对原子三元组的 Python 搜索没有了；若某个判断离 MORFEUS 的容差不到 1e-9，或某个三元组的二次方程病态，这一部分就改用 MORFEUS 自己的数值。
 xyz2graph 上游的时间和内存都随 n² 增长：5,000 原子快 50 倍，100,000 原子上游需要 240 GB 内存，chem-rs 约 0.5 秒（`bench/bench_xyz2graph.py`，因 xyz2graph 锁定旧版 networkx 需在独立环境运行）。
 JARVIS 的 `get_all_distributions` 在 216 原子晶胞上从 19 秒降到 0.1 秒（190 倍）；matminer 与 pymatgen 的加速来自省去 Python 对象构建和平方复杂度的搜索，不是来自 Rust，表中已如实标注；ProLIF 同理。pymbar 的时间序列代码本来就按滞后向量化，8–11 倍来自并行计算各滞后、不再构建临时数组。
 impedance.py 的拟合快 7 倍且迭代过程逐位相同，`simulate()` 是 Rust 求值器。

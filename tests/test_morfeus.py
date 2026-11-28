@@ -4,6 +4,7 @@ import warnings
 import numpy as np
 import pytest
 
+Chem = pytest.importorskip("rdkit.Chem")  # before morfeus: openbabel loaded first crashes RDKit
 mf = pytest.importorskip("morfeus")
 Chem = pytest.importorskip("rdkit.Chem")
 from rdkit.Chem import AllChem  # noqa: E402

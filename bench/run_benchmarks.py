@@ -213,6 +213,7 @@ def _pydec():
 case("pymzML", "MS-Numpress linear decode", "5,000 values", _pydec, lambda: rnp.decode_linear(encl))
 
 
+import rdkit.Chem  # noqa: E402,F401  (before morfeus: openbabel first crashes RDKit)
 import morfeus as _mf  # noqa: E402
 from chem_rs import morfeus as rmf  # noqa: E402
 from test_morfeus import CPX  # noqa: E402
@@ -220,6 +221,35 @@ case("MORFEUS", "SASA(elements, coords)", f"{len(CPX)} ligands + Pd", lambda: [_
      lambda: [rmf.SASA(e, c) for e, c in CPX])
 case("MORFEUS", "BuriedVolume(..., 1)", f"{len(CPX)} ligands + Pd", lambda: [_mf.BuriedVolume(e, c, 1) for e, c in CPX],
      lambda: [rmf.BuriedVolume(e, c, 1) for e, c in CPX])
+
+
+def _cone_ok(cls):
+    out = []
+    for e, c in CPX:
+        try:
+            out.append(cls(e, c, 1, method="internal").cone_angle)
+        except ValueError:
+            out.append(None)
+    return out
+
+
+case("MORFEUS", "ConeAngle(..., method='internal')", f"{len(CPX)} ligands + Pd", lambda: _cone_ok(_mf.ConeAngle),
+     lambda: _cone_ok(rmf.ConeAngle))
+case("MORFEUS", "ConeAngle, P(tBu)3", "1 ligand", lambda: _mf.ConeAngle(*CPX[2], 1, method="internal"),
+     lambda: rmf.ConeAngle(*CPX[2], 1, method="internal"))
+
+
+def _solid(cls):
+    out = []
+    for e, c in CPX:
+        try:
+            out.append(cls(e, c, 1).solid_angle)
+        except ValueError:
+            out.append(None)
+    return out
+
+
+case("MORFEUS", "SolidAngle(..., 1)", f"{len(CPX)} ligands + Pd", lambda: _solid(_mf.SolidAngle), lambda: _solid(rmf.SolidAngle))
 
 
 import warnings as _w  # noqa: E402

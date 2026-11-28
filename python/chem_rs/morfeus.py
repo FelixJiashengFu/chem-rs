@@ -14,14 +14,19 @@ import math
 import numpy as np
 import morfeus as _mf
 import morfeus.buried_volume as _bv
+import morfeus.cone_angle as _ca
+import morfeus.solid_angle as _sa
+from morfeus.geometry import Atom
+from morfeus.utils import convert_elements, get_radii
 import morfeus.sasa as _sasa
 from morfeus.geometry import Sphere
 
+from ._blas import FMA
 from ._core import morfeus as _rs
 
-__all__ = ["SASA", "BuriedVolume", "install", "uninstall"]
+__all__ = ["SASA", "BuriedVolume", "ConeAngle", "SolidAngle", "install", "uninstall"]
 
-_up = {"SASA": _sasa.SASA, "BuriedVolume": _bv.BuriedVolume}
+_up = {"SASA": _sasa.SASA, "BuriedVolume": _bv.BuriedVolume, "ConeAngle": _ca.ConeAngle, "SolidAngle": _sa.SolidAngle}
 
 
 _unit_cache = {}
@@ -133,11 +138,128 @@ class BuriedVolume(_bv.BuriedVolume):
         self._free_points = free_points
 
 
+class ConeAngle(_ca.ConeAngle):
+    """MORFEUS ``ConeAngle`` whose internal search runs in Rust.
+
+    MORFEUS's default method needs the compiled ``libconeangle``, which has no
+    wheels; without it MORFEUS warns and runs its Python search over all atom
+    triples. Here that search runs in Rust and picks the same tangent atoms;
+    the winning cone is then rebuilt with MORFEUS's own functions, so the angle
+    and axis are identical. Searches with a decision close to a rounding
+    threshold run MORFEUS's own code instead.
+    """
+
+    def _cone_angle_internal(self):
+        atoms = self._atoms
+        if not atoms or FMA is None:
+            return _ca.ConeAngle._cone_angle_internal(self)
+        betas = np.array([a.cone.angle for a in atoms], dtype=float)
+        normals = np.array([a.cone.normal for a in atoms], dtype=float).reshape(-1, 3)
+        try:
+            upper = float(self._get_upper_bound())
+        except ValueError:
+            upper = math.nan  # MORFEUS raises here only if it reaches the three-atom search
+        given = np.zeros((0, 11))
+        for _ in range(2):
+            fragile, stage, tangent, angle, kept, max2, need = _rs.cone_search(betas, normals, upper, bool(FMA), given)
+            if fragile or not need:
+                break
+            # Ill-conditioned triples: take MORFEUS's own cones for them.
+            loop = [atoms[i] for i in kept]
+            rows = [given]
+            try:
+                for t in need:
+                    c0, c1 = _ca._get_three_atom_cones(*(loop[i] for i in t))
+                    rows.append([[*t, c0.angle, *c0.normal, c1.angle, *c1.normal]])
+            except (ValueError, TypeError, IndexError):
+                fragile = True
+                break
+            given = np.vstack(rows).astype(float)
+        if fragile or need:
+            return _ca.ConeAngle._cone_angle_internal(self)
+        if stage == 1:
+            cone = atoms[tangent[0]].cone
+        else:
+            loop = [atoms[i] for i in kept]
+            self._loop_atoms = loop
+            self._max_2_cone = _ca._get_two_atom_cone(loop[max2[0]], loop[max2[1]])
+            if stage == 2:
+                cone = self._max_2_cone
+            else:
+                c0, c1 = _ca._get_three_atom_cones(*(loop[i] for i in tangent))
+                if abs(c0.angle - c1.angle) < 1e-7:
+                    return _ca.ConeAngle._cone_angle_internal(self)
+                cone = c0 if abs(c0.angle - angle) < abs(c1.angle - angle) else c1
+        self._cone = cone
+        self.cone_angle = math.degrees(cone.angle * 2)
+        self.tangent_atoms = [atom.index for atom in cone.atoms]
+
+
+class SolidAngle(_sa.SolidAngle):
+    """MORFEUS ``SolidAngle`` with the shadow test of all atoms in one Rust pass.
+
+    MORFEUS tests each atom's cone against every sphere point with NumPy
+    (cross product, row norms, comparison, ``logical_or``). Here
+    ``np.dot(points, normal)`` is still taken from NumPy, and the rest runs in
+    Rust in NumPy's operation order, so the mask and every result are identical.
+    """
+
+    def __init__(self, elements, coordinates, metal_index, radii=None, radii_type="crc", density=0.001):
+        if metal_index == 0:
+            raise IndexError("Atom indices should not be 0 (1-indexed).")
+        elements = convert_elements(elements, output="numbers")
+        coordinates = np.array(coordinates)
+        if radii is None:
+            radii = get_radii(elements, radii_type=radii_type)
+        radii = np.asarray(radii)
+        coordinates_metal = coordinates[metal_index - 1, :]
+        coordinates -= coordinates_metal
+        atoms = []
+        for i, (element, coords, radius) in enumerate(zip(elements, coordinates, radii), start=1):
+            if i == metal_index:
+                continue
+            atoms.append(Atom(element, coords, radius, i))
+        sphere = Sphere(coordinates_metal, 1.0, density=density)
+        points = np.asarray(sphere.points, dtype=float)
+        for atom in atoms:
+            atom.get_cone()
+        ok = points.ndim == 2 and points.shape[1] == 3 and all(
+            np.asarray(a.cone.normal).dtype == np.float64 and np.ndim(a.cone.angle) == 0 for a in atoms)
+        if ok and atoms:
+            normals = np.array([a.cone.normal for a in atoms], dtype=float)
+            tans = [float(np.tan(a.cone.angle)) for a in atoms]
+            dists = np.empty((len(atoms), len(points)))
+            for k, a in enumerate(atoms):
+                np.dot(points, a.cone.normal, out=dists[k])
+            mask = _rs.solid_mask(np.ascontiguousarray(points), normals, tans, dists)
+        else:
+            mask = np.zeros(len(sphere.points), dtype=bool)
+            for atom in atoms:
+                mask = np.logical_or(mask, atom.cone.is_inside_points(sphere.points))
+        n_occluded = sum(mask) if not (ok and atoms) else np.int64(np.count_nonzero(mask))
+        n_total = len(mask)
+        ratio_occluded = n_occluded / n_total
+        area_occluded = ratio_occluded * sphere.area
+        omega = area_occluded / sphere.radius**2
+        theta = 2 * np.arccos(1 - omega / 2 / np.pi)
+        G = 100 * omega / 4 / np.pi
+        self.solid_angle = omega
+        self.cone_angle = np.rad2deg(theta)
+        self.G = G
+        self._atoms = atoms
+        self._sphere = sphere
+        self._mask = mask
+
+
 def install():
     _sasa.SASA = _mf.SASA = SASA
     _bv.BuriedVolume = _mf.BuriedVolume = BuriedVolume
+    _ca.ConeAngle = _mf.ConeAngle = ConeAngle
+    _sa.SolidAngle = _mf.SolidAngle = SolidAngle
 
 
 def uninstall():
     _sasa.SASA = _mf.SASA = _up["SASA"]
     _bv.BuriedVolume = _mf.BuriedVolume = _up["BuriedVolume"]
+    _ca.ConeAngle = _mf.ConeAngle = _up["ConeAngle"]
+    _sa.SolidAngle = _mf.SolidAngle = _up["SolidAngle"]

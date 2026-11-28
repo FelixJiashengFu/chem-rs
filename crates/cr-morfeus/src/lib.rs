@@ -5,6 +5,7 @@
 //! `cKDTree.query_ball_point` keeps points with `dx*dx + dy*dy + dz*dz <= r*r`.
 
 use rayon::prelude::*;
+pub mod cone;
 
 #[inline]
 fn d2(a: &[f64; 3], b: &[f64; 3]) -> f64 {
@@ -84,4 +85,19 @@ pub fn projection_grid(r: f64, n: usize, center: [f64; 3]) -> Vec<[f64; 3]> {
         if ((x * x + y * y) + z * z).sqrt() <= r { out.push([x + center[0], y + center[1], z + center[2]]); }
     } } }
     out
+}
+
+/// MORFEUS `SolidAngle`: a sphere point is shadowed when, for some atom,
+/// `|(-p) x m| < tan(beta) * (p . m)` (the `Cone.is_inside_points` "cross" test).
+/// `dists[a]` is `np.dot(points, m_a)` as NumPy computed it; the cross product
+/// and the row norm are evaluated in NumPy's order.
+pub fn solid_mask(points: &[[f64; 3]], normals: &[[f64; 3]], tans: &[f64], dists: &[&[f64]]) -> Vec<bool> {
+    points.par_iter().enumerate().map(|(i, p)| {
+        let q = [-p[0], -p[1], -p[2]];
+        normals.iter().zip(tans).zip(dists).any(|((m, &t), d)| {
+            let c = [q[1] * m[2] - q[2] * m[1], q[2] * m[0] - q[0] * m[2], q[0] * m[1] - q[1] * m[0]];
+            let orth = ((c[0] * c[0] + c[1] * c[1]) + c[2] * c[2]).sqrt();
+            orth < t * d[i]
+        })
+    }).collect()
 }

@@ -57,12 +57,45 @@ fn buried_grid<'py>(py: Python<'py>, r: f64, n: usize, center: (f64, f64, f64), 
     Ok((PyArray2::from_owned_array(py, numpy::ndarray::Array2::from_shape_vec((k, 3), flat).unwrap()), mask.into_pyarray(py)))
 }
 
+#[pyfunction]
+fn cone_search(py: Python<'_>, betas: PyReadonlyArray1<f64>, normals: PyReadonlyArray2<f64>, upper: f64, fma: bool, given: PyReadonlyArray2<f64>)
+    -> (u32, u8, Vec<usize>, f64, Vec<usize>, Vec<usize>, Vec<[usize; 3]>) {
+    let b = betas.as_array().to_vec();
+    let nm = rows(&normals);
+    let g = given.as_array();
+    let gv: Vec<([usize; 3], [(f64, [f64; 3]); 2])> = (0..g.shape()[0]).map(|i| {
+        let r = g.row(i);
+        ([r[0] as usize, r[1] as usize, r[2] as usize],
+         [(r[3], [r[4], r[5], r[6]]), (r[7], [r[8], r[9], r[10]])])
+    }).collect();
+    let r = py.detach(|| cr_morfeus::cone::cone_search(&b, &nm, upper, fma, &gv));
+    (r.fragile, r.stage, r.tangent, r.angle, r.kept, r.max2, r.need)
+}
+
+#[pyfunction]
+fn solid_mask<'py>(py: Python<'py>, points: PyReadonlyArray2<f64>, normals: PyReadonlyArray2<f64>, tans: Vec<f64>,
+                   dists: PyReadonlyArray2<'py, f64>) -> PyResult<Bound<'py, PyArray1<bool>>> {
+    let (p, m) = (rows(&points), rows(&normals));
+    let d = dists.as_array();
+    if d.shape() != [m.len(), p.len()] || tans.len() != m.len() {
+        return Err(pyo3::exceptions::PyValueError::new_err("shape mismatch"));
+    }
+    let flat = d.as_slice().ok_or_else(|| pyo3::exceptions::PyValueError::new_err("dists must be C-contiguous"))?;
+    let mask = py.detach(|| {
+        let refs: Vec<&[f64]> = flat.chunks(p.len().max(1)).take(m.len()).collect();
+        cr_morfeus::solid_mask(&p, &m, &tans, &refs)
+    });
+    Ok(mask.into_pyarray(py))
+}
+
 pub fn register(parent: &Bound<'_, PyModule>) -> PyResult<()> {
     let m = PyModule::new(parent.py(), "morfeus")?;
     m.add_function(wrap_pyfunction!(sasa_occluded, &m)?)?;
     m.add_function(wrap_pyfunction!(buried_mask, &m)?)?;
     m.add_function(wrap_pyfunction!(sasa_full, &m)?)?;
     m.add_function(wrap_pyfunction!(buried_grid, &m)?)?;
+    m.add_function(wrap_pyfunction!(cone_search, &m)?)?;
+    m.add_function(wrap_pyfunction!(solid_mask, &m)?)?;
     parent.add_submodule(&m)?;
     Ok(())
 }

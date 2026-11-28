@@ -9,7 +9,7 @@ one name. The modules are the same objects as in `chem_rs`, so results, tests an
 
 | Module 模块 | Same as 等同于 | What it does | 功能 |
 |---|---|---|---|
-| `qc_rs.morfeus` | `chem_rs.morfeus` | MORFEUS SASA and buried volume (identical points, masks, volumes), 4–5× | MORFEUS 的 SASA 与埋藏体积（点、掩码、体积完全一致），4–5× |
+| `qc_rs.morfeus` | `chem_rs.morfeus` | MORFEUS SASA and buried volume (4–5×), cone angle (52–80×) and solid angle (5×), all identical to MORFEUS | MORFEUS 的 SASA 与埋藏体积（4–5×）、锥角（52–80×）与立体角（5×），结果与 MORFEUS 完全一致 |
 | `qc_rs.xyz2graph` | `chem_rs.xyz2graph` | xyz2graph bond detection with a cell list, 6–50×; 100,000 atoms in 0.5 s | xyz2graph 成键判断改用格子链表，6–50×；10 万原子 0.5 秒 |
 
 ```python
