@@ -1,0 +1,11 @@
+[package]
+name = "cr-ase-emt"
+description = "Rust port of ASE's effective medium theory (EMT) calculator"
+version.workspace = true
+authors.workspace = true
+edition.workspace = true
+license = "LGPL-2.1-or-later"
+publish = false
+
+[dependencies]
+rayon = "1"

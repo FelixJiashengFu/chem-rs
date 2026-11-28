@@ -25,13 +25,15 @@ The catalogue behind this project lists 198 Python chemistry libraries. 16 therm
 covered by [thermokin-rs](https://github.com/FelixJiashengFu/thermokin-rs) and 8 others already ship Rust. Of the
 remaining 174, triage put 117 aside because their time is already spent in compiled code (43), in a wrapped
 compiled library (22), on the GPU (22) or in the network, a scheduler or a browser (30). The other **57** (Tier A)
-were each installed and profiled here. 23 of them are now covered by a chem-rs drop-in (17 in Rust, 5 with a pure-Python
-fast path or cache that gives the same results, alchemlyb through `chem_rs.pymbar.install()`); the other 34 were measured and documented with
+were each installed and profiled here. 26 of them are now covered by a drop-in (20 in Rust, three of those in the separate
+copyleft packages `chem-rs-lgpl` and `chem-rs-gpl`; 5 with a pure-Python fast path or cache that gives the same results;
+alchemlyb through `chem_rs.pymbar.install()`); the other 31 were measured and documented with
 the reason they are left alone. Every library, with its tier, is in [docs/LIBRARIES.md](docs/LIBRARIES.md).
 
 <!-- libraries:en:begin -->
 | Library | What it does | chem-rs | Module | Speed-up | Notes |
 |---|---|---|---|---:|---|
+| [ASE](https://pypi.org/project/ase/) | Atomic Simulation Environment: build, run and analyze atomistic calculations with many codes. | Rust port | `chem_rs_lgpl.ase` | 7–13× | LGPL, in chem-rs-lgpl: the EMT calculator; `neighbor_list` is already C |
 | [chemformula](https://pypi.org/project/chemformula/) | Parses and formats chemical formulas (LaTeX, HTML). | Rust port | `chem_rs.chemformula` | 93× | parser and element counts |
 | [chemlib](https://pypi.org/project/chemlib/) | Educational chemistry: stoichiometry, balancing, electrochemistry. | Rust port | `chem_rs.chemlib` | 155× (batch 2,894×) | Rust parser; most of the gain is reading the element table once |
 | [chemotools](https://pypi.org/project/chemotools/) | Spectral preprocessing for chemometrics, scikit-learn style. | Rust port | `chem_rs.chemotools` | 7–8× | AsLS / AirPLS / ArPLS baselines |
@@ -42,11 +44,13 @@ the reason they are left alone. Every library, with its tier, is in [docs/LIBRAR
 | [MORFEUS](https://pypi.org/project/morfeus-ml/) | Steric and electronic descriptors (buried volume, Sterimol, cone angle...). | Rust port | `chem_rs.morfeus` | 4–5×; cone angle 52–80× | SASA, buried volume, cone angle, solid angle |
 | [nmrsim](https://pypi.org/project/nmrsim/) | Simulates NMR spectra from chemical shifts and couplings. | Rust port | `chem_rs.nmrsim` | 15–296× | second-order spin simulation |
 | [periodictable](https://pypi.org/project/periodictable/) | Periodic table with masses, isotopes, X-ray/neutron data. | Rust port | `chem_rs.periodictable` | 38× | compound formula grammar |
+| [PROPKA](https://pypi.org/project/propka/) | Predicts pKa values of ionizable groups in proteins. | Rust port | `chem_rs_lgpl.propka` | 2–4× | LGPL, in chem-rs-lgpl: desolvation and backbone search, identical pKa |
 | [pymbar](https://pypi.org/project/pymbar/) | MBAR/BAR estimators for free energies. | Rust port | `chem_rs.pymbar` | 8–11× | timeseries: inefficiency, equilibration, decorrelation |
 | [pymzML](https://pypi.org/project/pymzml/) | Fast parsing of mzML mass-spec files. | Rust port | `chem_rs.pymzml`, `chem_rs.numpress` | 169× | MS-Numpress codec (also fixes reading without Cython) |
 | [PySMILES](https://pypi.org/project/pysmiles/) | Lightweight SMILES reader/writer producing NetworkX graphs. | Rust port | `chem_rs.pysmiles` | 6× | aromaticity: networkx matching and cycles |
 | [Pyteomics](https://pypi.org/project/pyteomics/) | Proteomics/MS data: mass calculation, file parsing. | Rust port | `chem_rs.pyteomics` | 2–14× (batch 31–135×) | peptide masses, pI, retention time, fragments |
 | [PyValem](https://pypi.org/project/pyvalem/) | Parses atomic/molecular states and formulas. | Rust port | `chem_rs.pyvalem` | 48× (batch 67×) | formula grammar and attributes |
+| [RamPy](https://pypi.org/project/rampy/) | Raman/IR spectra processing (baseline, peak fitting). | Rust port | `chem_rs_gpl.rampy` | 10–2,569× | GPL-2, in chem-rs-gpl: banded solves instead of a dense n×n matrix |
 | [SELFIES](https://pypi.org/project/selfies/) | 100% robust string representation of molecules, popular for generative models. | Rust port | `chem_rs.selfies` | 20–27× (batch 66–88×) | encoder and decoder |
 | [xyz2graph](https://pypi.org/project/xyz2graph/) | Converts XYZ files to molecular graphs and 3D plots. | Rust port | `chem_rs.xyz2graph` | 6–50× (100k atoms: 0.5 s vs 240 GB) | bond detection with a cell list |
 | [matminer](https://pypi.org/project/matminer/) | Data mining and featurization for materials. | Python fast path | `chem_rs.matminer` | 77–82× | RDF / partial RDF featurizers |
@@ -55,10 +59,6 @@ the reason they are left alone. Every library, with its tier, is in [docs/LIBRAR
 | [ProLIF](https://pypi.org/project/prolif/) | Protein-ligand interaction fingerprints from MD or docking. | Python fast path | `chem_rs.prolif` | 2× | van der Waals contacts |
 | [pymatgen](https://pypi.org/project/pymatgen/) | Materials analysis: structures, phase diagrams, electronic structure, I/O for VASP etc. | Python fast path | `chem_rs.pymatgen` | 3× | XRD crystal families; matcher/Ewald/CrystalNN already compiled |
 | [alchemlyb](https://pypi.org/project/alchemlyb/) | Standardized alchemical free-energy analysis. | covered | `chem_rs.pymbar` | 8–11× | its equilibration and subsampling, via `chem_rs.pymbar.install()` |
-| [ASE](https://pypi.org/project/ase/) | Atomic Simulation Environment: build, run and analyze atomistic calculations with many codes. | (L)GPL wheel candidate | – | – | `neighbor_list` is already C; EMT and extxyz kept for the LGPL wheel |
-| [galvani](https://pypi.org/project/galvani/) | Reads BioLogic and Arbin electrochemistry files. | (L)GPL wheel candidate | – | – | GPL-3; NumPy structured-dtype reads |
-| [PROPKA](https://pypi.org/project/propka/) | Predicts pKa values of ionizable groups in proteins. | (L)GPL wheel candidate | – | – | LGPL-2.1; desolvation term kept for the LGPL wheel |
-| [RamPy](https://pypi.org/project/rampy/) | Raman/IR spectra processing (baseline, peak fitting). | (L)GPL wheel candidate | – | – | GPL-2; SciPy sparse baselines |
 | [Basis Set Exchange](https://pypi.org/project/basis_set_exchange/) | Library and API for Gaussian basis sets in many formats. | profiled, not ported | – | – | ~8 ms per lookup (JSON read) |
 | [BEEP](https://pypi.org/project/beep/) | Battery evaluation and early prediction (Toyota Research). | profiled, not ported | – | – | pandas group-bys |
 | [BioPandas](https://pypi.org/project/biopandas/) | Loads PDB/MOL2 files into pandas DataFrames. | profiled, not ported | – | – | pandas bound |
@@ -69,6 +69,7 @@ the reason they are left alone. Every library, with its tier, is in [docs/LIBRAR
 | [CGRtools](https://pypi.org/project/CGRtools/) | Condensed Graphs of Reaction for reaction representation and processing. | profiled, not ported | – | – | superseded by Chython; does not build |
 | [Chython](https://pypi.org/project/chython/) | Cheminformatics library for molecules and reactions (successor of CGRtools). | profiled, not ported | – | – | already Cython-compiled |
 | [diffpy.structure](https://pypi.org/project/diffpy.structure/) | Crystal structure container and parsers (DiffPy). | profiled, not ported | – | – | spread over the PyCifRW parser |
+| [galvani](https://pypi.org/project/galvani/) | Reads BioLogic and Arbin electrochemistry files. | profiled, not ported | – | – | GPL-3; NumPy structured-dtype reads, already vectorised |
 | [geomeTRIC](https://pypi.org/project/geometric/) | Geometry optimizer using translation-rotation internal coordinates. | profiled, not ported | – | – | ~15 ms per step, negligible next to a QM gradient |
 | [GoodVibes](https://pypi.org/project/goodvibes/) | Quasi-harmonic thermochemistry corrections from QC output. | profiled, not ported | – | – | ~100 ms per job, mostly parsing and printing |
 | [hiPhive](https://pypi.org/project/hiphive/) | Force constants for anharmonic lattice dynamics. | profiled, not ported | – | – | already numba-compiled |
@@ -133,8 +134,10 @@ so a Rust port would not pay back:
 | nmrglue 0.12 | NumPy FFT/phase/baseline routines; file readers are `numpy.fromfile` | already vectorised |
 | lmfit 1.3 | SciPy optimisers; the objective is user code | nothing to port in lmfit itself (use the Rust models, e.g. `chem_rs.impedance.simulate`) |
 | brukeropus 1.4 | a few `struct.unpack` calls per block, data arrays via NumPy | file reads are already milliseconds |
-| galvani 0.5 (GPL-3) | NumPy structured-dtype reads of BioLogic/Arbin files | already vectorised; would go in the separate GPL wheel |
-| RamPy 0.6 (GPL-2) | SciPy sparse baselines (`als`, `arPLS`, `drPLS`) | candidate for the separate GPL wheel, reusing the chemotools Whittaker kernel |
+| galvani 0.5 (GPL-3) | NumPy structured-dtype reads of BioLogic/Arbin files | already vectorised |
+
+RamPy (GPL-2) is ported in the separate [`chem-rs-gpl`](copyleft/gpl) package: its Whittaker-type baselines build a
+dense n × n matrix on every call, and a banded solve makes them 10–2,500× faster (see below).
 | cellpy, BEEP | pandas group-bys over cycler data | pandas-bound; no single hot loop |
 
 ### Batch 3 coverage: quantum-chemistry and computational-chemistry tooling
@@ -155,7 +158,7 @@ below was installed and timed on real inputs:
 | PyBerny 0.7 (MPL-2.0), Sella 2.6 (LGPL) | < 10 ms per optimiser step | same; not worth a separate wheel |
 | QCElemental 0.51, Basis Set Exchange 0.12 | ~1 ms per molecule operation; ~8 ms per basis lookup (JSON read) | I/O and validation bound |
 | IOData 1.0 (GPL-3) | NumPy reads of fchk / molden / wfn | already vectorised |
-| ASE 3.29 (LGPL) | `neighbor_list` 17 ms and EMT forces 78 ms for 2,048 Cu atoms; extxyz read 31 ms for 20 × 2,048 atoms | `neighbor_list` is already C; EMT and extxyz are candidates for the separate LGPL wheel |
+| ASE 3.29 (LGPL) | `neighbor_list` 17 ms for 2,048 Cu atoms; extxyz read 31 ms for 20 × 2,048 atoms (1.5 ms per frame) | `neighbor_list` is already C and extxyz is fast enough; the EMT calculator is ported in [`chem-rs-lgpl`](copyleft) (below) |
 | ccinput 1.12 | 0.4 ms to write a Gaussian input for 60 atoms | string templating; nothing to gain |
 | pysisyphus (GPL-3) | not profiled: an optimiser / IRC driver around external QM codes, like geomeTRIC | same verdict as geomeTRIC |
 
@@ -189,7 +192,7 @@ Profiled and left alone:
 
 | Library | Measured | Verdict |
 |---|---|---|
-| PROPKA 3.5 (LGPL-2.1) | 0.7 s for a 3,200-atom protein; about half in `radial_volume_desolvation` | candidate for the separate LGPL wheel |
+| PROPKA 3.5 (LGPL-2.1) | 0.7 s for a 3,200-atom protein, 31 s for 20,900 atoms; quadratic loops in `radial_volume_desolvation` and `set_backbone_determinants` | ported in [`chem-rs-lgpl`](copyleft) (below): identical pKa values, 2–4× |
 | PDB2PQR 3.8 | 2.8 s per protein spread over hundreds of small NumPy calls (hydrogen optimisation, debumping, quaternion fits) | no single hot loop; a port would be a rewrite |
 | pymbar `MBAR` solver | 1.9 s for 20 states × 40,000 samples | NumPy/SciPy (or JAX) matrix work already |
 | alchemlyb 2.5 | parsers and estimators on pandas / pymbar | covered through `chem_rs.pymbar.install()` |
@@ -227,7 +230,7 @@ Profiled; nothing here pays back a port:
 
 ### Validation
 
-`tests/` (1,041 test cases) runs the installed upstream library and chem-rs on the same inputs and compares the
+`tests/` (1,072 test cases; the copyleft packages have 145 more) runs the installed upstream library and chem-rs on the same inputs and compares the
 **complete observable result**: values, value types, key order, object identity where upstream shares objects,
 exception types and messages, and log records.
 
@@ -332,6 +335,19 @@ The three largest groups also ship under their own names, as thin packages in [`
 | `spectra-rs` (spectroscopy, mass spectrometry, impedance) | `matchms`, `nmrsim`, `pyteomics`, `chemotools`, `impedance`, `numpress`, `pymzml` |
 | `qc-rs` (quantum-chemistry tooling) | `morfeus`, `xyz2graph` |
 
+### Copyleft packages: chem-rs-lgpl, chem-rs-gpl
+
+Ports of LGPL and GPL code live in their own packages under [`copyleft/`](copyleft), each under its upstream's
+licence, so that `chem-rs` itself stays MIT/Apache-2.0 and never depends on them:
+
+| Package | Licence | Module | What runs in Rust | Results | Speed-up |
+|---|---|---|---|---|---:|
+| [`chem-rs-lgpl`](copyleft) | LGPL-2.1-only | `chem_rs_lgpl.ase` | ASE's `EMT` calculator: periodic-image neighbour search and both passes (energies, forces, stress) | to 1e-13 (NumPy's SIMD `exp` is not reproduced bit for bit) | 7–13× per MD step |
+| [`chem-rs-lgpl`](copyleft) | LGPL-2.1-only | `chem_rs_lgpl.propka` | PROPKA's desolvation loop over all heavy atoms; ruling out backbone groups beyond every hydrogen-bond cutoff | identical pKa values and determinants | 2–4× per protein (31 s → 7 s at 20,900 atoms) |
+| [`chem-rs-gpl`](copyleft/gpl) | GPL-2.0-only | `chem_rs_gpl.rampy` | RamPy's ALS, arPLS, drPLS and Whittaker baselines as O(n) banded solves (RamPy builds a dense n × n matrix per call) | to round-off | 10–2,500× |
+
+Each has `install()`, tests against its upstream and its own benchmark script; see the package READMEs.
+
 ### Install
 
 ```bash
@@ -345,13 +361,15 @@ Each module imports its upstream library, so install the ones you use (`pip inst
 
 Batches 1 (formulas, line notations), 2 (mass spectrometry, NMR and spectroscopy, electrochemistry),
 3 (quantum-chemistry tooling), 4 (materials) and 5 (biomolecules and free energy) are in this release; batch 6
-(pure-Python cheminformatics) was profiled and needs no port. Next: a separate LGPL/GPL wheel (PROPKA desolvation,
-ASE EMT and extxyz, RamPy baselines, galvani) and MORFEUS cone angles.
-GPL and LGPL ports will ship as separate wheels so that this one stays permissively licensed.
+(pure-Python cheminformatics) was profiled and needs no port. MORFEUS cone and solid angles were added after batch 6,
+and the copyleft ports (ASE EMT, PROPKA, RamPy) ship as the separate packages described above. galvani and ASE's extxyz were
+profiled and left alone (already vectorised / fast enough), so every Tier A library is now either ported or
+documented. GPL and LGPL code stays out of this wheel, which remains permissively licensed.
 
 ### Licence
 
-chem-rs is dual-licensed under MIT or Apache-2.0, at your option. Ported code keeps its upstream licence; see the
+chem-rs is dual-licensed under MIT or Apache-2.0, at your option. The separate copyleft packages keep their upstreams' licences:
+`chem-rs-lgpl` is LGPL-2.1-only and `chem-rs-gpl` is GPL-2.0-only. Ported code keeps its upstream licence; see the
 `license` field of each crate and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ---
@@ -367,13 +385,14 @@ Rust 路径覆盖不到的输入一律交回上游库处理，所以调用方除
 
 本项目所依据的目录共列出 198 个 Python 化学库：16 个热力学与动力学库由 [thermokin-rs](https://github.com/FelixJiashengFu/thermokin-rs) 覆盖，
 另有 8 个本身已含 Rust。其余 174 个里，有 117 个在分级时就排除了：时间已花在编译代码（43 个）、被封装的编译库（22 个）、GPU（22 个）
-或网络、调度器、浏览器（30 个）上。剩下的 **57 个**（A 级）逐一安装并实测：其中 23 个现在由 chem-rs 原位替换覆盖
-（17 个用 Rust，5 个用结果相同的纯 Python 快速路径或缓存，alchemlyb 经 `chem_rs.pymbar.install()` 覆盖），另外 34 个实测后写明了不移植的理由。
+或网络、调度器、浏览器（30 个）上。剩下的 **57 个**（A 级）逐一安装并实测：其中 26 个现在有原位替换
+（20 个用 Rust，其中 3 个在独立的 copyleft 包 `chem-rs-lgpl` 与 `chem-rs-gpl` 里；5 个用结果相同的纯 Python 快速路径或缓存；alchemlyb 经 `chem_rs.pymbar.install()` 覆盖），另外 31 个实测后写明了不移植的理由。
 全部库及其分级见 [docs/LIBRARIES.md](docs/LIBRARIES.md)。
 
 <!-- libraries:zh:begin -->
 | 库 | 功能 | chem-rs 处理 | 模块 | 加速 | 说明 |
 |---|---|---|---|---:|---|
+| [ASE](https://pypi.org/project/ase/) | 原子模拟环境：搭建、运行与分析多种程序的原子尺度计算。 | Rust 移植 | `chem_rs_lgpl.ase` | 7–13× | LGPL，在 chem-rs-lgpl：EMT 计算器；`neighbor_list` 已是 C |
 | [chemformula](https://pypi.org/project/chemformula/) | 解析与格式化化学式（LaTeX、HTML）。 | Rust 移植 | `chem_rs.chemformula` | 93× | 解析与元素计数 |
 | [chemlib](https://pypi.org/project/chemlib/) | 教学用化学库：化学计量、配平、电化学。 | Rust 移植 | `chem_rs.chemlib` | 155× (批量 2,894×) | Rust 解析；大部分加速来自元素表只读一次 |
 | [chemotools](https://pypi.org/project/chemotools/) | 化学计量学光谱预处理，scikit-learn 风格。 | Rust 移植 | `chem_rs.chemotools` | 7–8× | AsLS / AirPLS / ArPLS 基线 |
@@ -384,11 +403,13 @@ Rust 路径覆盖不到的输入一律交回上游库处理，所以调用方除
 | [MORFEUS](https://pypi.org/project/morfeus-ml/) | 立体与电子描述符（埋藏体积、Sterimol、锥角等）。 | Rust 移植 | `chem_rs.morfeus` | 4–5×; 锥角 52–80× | SASA、埋藏体积、锥角、立体角 |
 | [nmrsim](https://pypi.org/project/nmrsim/) | 根据化学位移与耦合常数模拟 NMR 谱。 | Rust 移植 | `chem_rs.nmrsim` | 15–296× | 二阶自旋体系模拟 |
 | [periodictable](https://pypi.org/project/periodictable/) | 周期表：原子量、同位素、X 射线/中子数据。 | Rust 移植 | `chem_rs.periodictable` | 38× | 化学式语法 |
+| [PROPKA](https://pypi.org/project/propka/) | 预测蛋白中可电离基团的 pKa。 | Rust 移植 | `chem_rs_lgpl.propka` | 2–4× | LGPL，在 chem-rs-lgpl：去溶剂化与骨架搜索，pKa 完全一致 |
 | [pymbar](https://pypi.org/project/pymbar/) | MBAR/BAR 自由能估计。 | Rust 移植 | `chem_rs.pymbar` | 8–11× | 时间序列：统计低效率、平衡检测、去相关 |
 | [pymzML](https://pypi.org/project/pymzml/) | 快速解析 mzML 质谱文件。 | Rust 移植 | `chem_rs.pymzml`, `chem_rs.numpress` | 169× | MS-Numpress 编解码（并修好无 Cython 时读不了的问题） |
 | [PySMILES](https://pypi.org/project/pysmiles/) | 轻量级 SMILES 读写库，输出 NetworkX 图。 | Rust 移植 | `chem_rs.pysmiles` | 6× | 芳香性：networkx 匹配与环 |
 | [Pyteomics](https://pypi.org/project/pyteomics/) | 蛋白质组学/质谱数据：质量计算、文件解析。 | Rust 移植 | `chem_rs.pyteomics` | 2–14× (批量 31–135×) | 肽段质量、pI、保留时间、碎片 |
 | [PyValem](https://pypi.org/project/pyvalem/) | 解析原子/分子态与化学式。 | Rust 移植 | `chem_rs.pyvalem` | 48× (批量 67×) | 化学式语法与属性 |
+| [RamPy](https://pypi.org/project/rampy/) | 拉曼/红外光谱处理（基线、峰拟合）。 | Rust 移植 | `chem_rs_gpl.rampy` | 10–2,569× | GPL-2，在 chem-rs-gpl：带状求解代替稠密 n×n 矩阵 |
 | [SELFIES](https://pypi.org/project/selfies/) | 100% 有效的分子字符串表示法，常用于生成模型。 | Rust 移植 | `chem_rs.selfies` | 20–27× (批量 66–88×) | 编码与解码 |
 | [xyz2graph](https://pypi.org/project/xyz2graph/) | 将 XYZ 文件转换为分子图与 3D 图像。 | Rust 移植 | `chem_rs.xyz2graph` | 6–50× (10 万原子 0.5 s，上游需 240 GB) | 格子链表成键判断 |
 | [matminer](https://pypi.org/project/matminer/) | 材料数据挖掘与特征化。 | Python 快速路径 | `chem_rs.matminer` | 77–82× | RDF / 偏 RDF 特征 |
@@ -397,10 +418,6 @@ Rust 路径覆盖不到的输入一律交回上游库处理，所以调用方除
 | [ProLIF](https://pypi.org/project/prolif/) | 从 MD 或对接结果生成蛋白-配体相互作用指纹。 | Python 快速路径 | `chem_rs.prolif` | 2× | 范德华接触 |
 | [pymatgen](https://pypi.org/project/pymatgen/) | 材料分析：结构、相图、电子结构、VASP 等输入输出。 | Python 快速路径 | `chem_rs.pymatgen` | 3× | XRD 晶面族；结构匹配、Ewald、CrystalNN 已是编译代码 |
 | [alchemlyb](https://pypi.org/project/alchemlyb/) | 标准化的炼金术自由能分析。 | 已覆盖 | `chem_rs.pymbar` | 8–11× | 其平衡检测与去相关，经 `chem_rs.pymbar.install()` |
-| [ASE](https://pypi.org/project/ase/) | 原子模拟环境：搭建、运行与分析多种程序的原子尺度计算。 | 留作 (L)GPL wheel | – | – | `neighbor_list` 已是 C；EMT 与 extxyz 留给 LGPL wheel |
-| [galvani](https://pypi.org/project/galvani/) | 读取 BioLogic 与 Arbin 电化学数据文件。 | 留作 (L)GPL wheel | – | – | GPL-3；NumPy 结构化 dtype 读取 |
-| [PROPKA](https://pypi.org/project/propka/) | 预测蛋白中可电离基团的 pKa。 | 留作 (L)GPL wheel | – | – | LGPL-2.1；去溶剂化项留给 LGPL wheel |
-| [RamPy](https://pypi.org/project/rampy/) | 拉曼/红外光谱处理（基线、峰拟合）。 | 留作 (L)GPL wheel | – | – | GPL-2；SciPy 稀疏基线 |
 | [Basis Set Exchange](https://pypi.org/project/basis_set_exchange/) | 高斯基组库及接口，支持多种格式输出。 | 实测，不移植 | – | – | 每次查询约 8 ms（读 JSON） |
 | [BEEP](https://pypi.org/project/beep/) | 电池评估与早期预测（丰田研究院）。 | 实测，不移植 | – | – | pandas 分组运算 |
 | [BioPandas](https://pypi.org/project/biopandas/) | 把 PDB/MOL2 文件读成 pandas 数据框。 | 实测，不移植 | – | – | 耗在 pandas |
@@ -411,6 +428,7 @@ Rust 路径覆盖不到的输入一律交回上游库处理，所以调用方除
 | [CGRtools](https://pypi.org/project/CGRtools/) | 基于反应缩合图（CGR）的反应表示与处理。 | 实测，不移植 | – | – | 已被 Chython 取代，无法构建 |
 | [Chython](https://pypi.org/project/chython/) | 面向分子与反应的化学信息学库（CGRtools 的后继）。 | 实测，不移植 | – | – | 已用 Cython 编译 |
 | [diffpy.structure](https://pypi.org/project/diffpy.structure/) | 晶体结构容器与解析器（DiffPy 项目）。 | 实测，不移植 | – | – | 时间分散在 PyCifRW 解析器 |
+| [galvani](https://pypi.org/project/galvani/) | 读取 BioLogic 与 Arbin 电化学数据文件。 | 实测，不移植 | – | – | GPL-3；NumPy 结构化 dtype 读取，已向量化 |
 | [geomeTRIC](https://pypi.org/project/geometric/) | 采用平移-转动内坐标的几何优化器。 | 实测，不移植 | – | – | 每步约 15 ms，远小于一次量化梯度 |
 | [GoodVibes](https://pypi.org/project/goodvibes/) | 根据量化输出做准谐振热化学校正。 | 实测，不移植 | – | – | 每个任务约 100 ms，主要是解析和打印 |
 | [hiPhive](https://pypi.org/project/hiphive/) | 非谐晶格动力学的力常数拟合。 | 实测，不移植 | – | – | 已用 numba 编译 |
@@ -466,8 +484,9 @@ pymzML 读取 numpress 压缩文件需要可选的 Cython 包 `pynumpress`；它
 
 **未移植的库及原因**（均已实测）：spectrum_utils（numba 已编译；注释部分走 Pyteomics ProForma，可受益于 `chem_rs.pyteomics.install()`）、
 nmrglue（NumPy FFT/相位/基线，读文件用 `numpy.fromfile`）、lmfit（时间花在 SciPy 优化器和用户目标函数上）、brukeropus（每块几次 `struct.unpack`，读文件本来就是毫秒级）、
-galvani（GPL-3，NumPy 结构化 dtype 读取，已向量化；如需会放入独立 GPL wheel）、RamPy（GPL-2，SciPy 稀疏基线；可复用 chemotools 的 Whittaker 内核放入独立 GPL wheel）、
+galvani（GPL-3，NumPy 结构化 dtype 读取，已向量化）、
 cellpy 与 BEEP（pandas 分组运算，没有单一热点）。
+RamPy（GPL-2）已移植到独立的 [`chem-rs-gpl`](copyleft/gpl) 包：它的 Whittaker 类基线每次调用都构造稠密的 n × n 矩阵，改为带状求解后快 10–2,500 倍（见下文）。
 
 ### 第 3 批：量子化学与计算化学工具
 
@@ -480,8 +499,8 @@ cellpy 与 BEEP（pandas 分组运算，没有单一热点）。
 cclib（每个 Gaussian/ORCA 日志 20–35 ms，分散在约 60 个逐行 `extract` 分支里，没有单一热点，移植等于重写全部解析器，保持原样）、
 GoodVibes（每个频率任务约 100 ms，主要是解析和打印，相对频率计算本身可忽略）、geomeTRIC（76 原子内坐标导数每步约 15 ms 且有缓存，相对量化梯度可忽略）、
 PyBerny（MPL-2.0）与 Sella（LGPL）（每步优化 < 10 ms）、QCElemental 与 Basis Set Exchange（每次分子操作约 1 ms，每次基组查询约 8 ms，受 I/O 与校验限制）、
-IOData（GPL-3，fchk/molden/wfn 用 NumPy 读取，已向量化）、ASE（LGPL；2,048 个 Cu 原子的 `neighbor_list` 17 ms 已是 C 实现，EMT 力 78 ms、
-20 × 2,048 原子 extxyz 读取 31 ms，可放入独立 LGPL wheel）、ccinput（60 原子的 Gaussian 输入 0.4 ms，只是字符串模板）、pysisyphus（GPL-3，未实测；和 geomeTRIC 一样是外部量化程序的优化/IRC 驱动）。
+IOData（GPL-3，fchk/molden/wfn 用 NumPy 读取，已向量化）、ASE（LGPL；2,048 个 Cu 原子的 `neighbor_list` 17 ms 已是 C 实现，
+20 × 2,048 原子 extxyz 读取 31 ms，每帧 1.5 ms，已经够快；EMT 计算器已移植到下文的 `chem-rs-lgpl`）、ccinput（60 原子的 Gaussian 输入 0.4 ms，只是字符串模板）、pysisyphus（GPL-3，未实测；和 geomeTRIC 一样是外部量化程序的优化/IRC 驱动）。
 
 ### 第 4 批：材料
 
@@ -502,7 +521,7 @@ hiPhive（已用 numba 编译；首次调用约 7 秒 JIT 编译）、sumo 与 P
 | pymbar 4.0 | `chem_rs.pymbar` | `statistical_inefficiency`、`detect_equilibration`、`subsample_correlated_data`、`integrated_autocorrelation_time`：相关函数的各个滞后在 Rust 中分批并行计算，求和顺序与 NumPy 的成对求和一致（有 AVX2 时启用，绝不融合乘加）；`install()` 同时覆盖 alchemlyb 的平衡检测与去相关 | 数值与类型完全一致，包括 `detect_equilibration` 内部的 float32 数组 | MIT |
 | ProLIF 2.2 | `chem_rs.prolif` | `VdWContact.detect`：一次算出残基对的全部原子距离（按 RDKit 自己的运算顺序），不再每对原子调用一次 `Point3D.Distance`（无需 Rust） | 指纹与元数据完全一致 | Apache-2.0 |
 
-实测后未移植：PROPKA（LGPL-2.1；3,200 原子蛋白 0.7 s，约一半在 `radial_volume_desolvation`，可放入独立 LGPL wheel）、PDB2PQR（每个蛋白 2.8 s，分散在数百个小 NumPy 调用中，没有单一热点）、
+PROPKA（LGPL-2.1；3,200 原子蛋白 0.7 s，20,900 原子 31 s，时间在 `radial_volume_desolvation` 与 `set_backbone_determinants` 两个平方复杂度循环）已移植到下文的 `chem-rs-lgpl`，pKa 完全一致，快 2–4 倍。实测后未移植：PDB2PQR（每个蛋白 2.8 s，分散在数百个小 NumPy 调用中，没有单一热点）、
 pymbar 的 `MBAR` 求解器（已是 NumPy/SciPy/JAX 矩阵运算）、alchemlyb（通过 `chem_rs.pymbar.install()` 受益）、PoseBusters 与 PLIP（GPL-2；主要是 RDKit/Open Babel）、
 BioPandas 与 pdb-tools（pandas 与 I/O 受限）。
 
@@ -524,7 +543,7 @@ CGRtools（已被 Chython 取代，在当前 Cython 下无法从源码构建）�
 
 ### 验证
 
-`tests/`（1,041 个测试用例）在同样的输入上分别调用已安装的上游库和 chem-rs，比较**全部可观察结果**：数值、类型、键顺序、
+`tests/`（1,072 个测试用例；copyleft 包另有 145 个）在同样的输入上分别调用已安装的上游库和 chem-rs，比较**全部可观察结果**：数值、类型、键顺序、
 上游共享对象时的对象身份、异常类型与信息、日志记录。语料包括 RDKit wheel 自带数据中的约 3,500 个真实分子（规范、凯库勒式、随机原子顺序）、
 数千个随机生成与随机破坏的化学式和 SMILES（严格与非严格模式），以及节点编号任意的随机图。
 第 2 批另有：随机与网格对齐的质谱（平局、贴近容差的峰）、1–7 自旋随机体系与简并体系、约 5,000 条随机与破损肽段（含 B/J/O/U/X/Z、自定义组成、6 套 pK、7 套保留系数）、
@@ -547,6 +566,14 @@ impedance.py 的拟合快 7 倍且迭代过程逐位相同，`simulate()` 是 Ru
 并各带 `install_all()`。`cryst-rs`（材料）：`jarvis`、`matminer`、`pymatgen`；`spectra-rs`（谱学、质谱、阻抗）：`matchms`、`nmrsim`、
 `pyteomics`、`chemotools`、`impedance`、`numpress`、`pymzml`；`qc-rs`（量化工具）：`morfeus`、`xyz2graph`。
 
+### Copyleft 包：chem-rs-lgpl、chem-rs-gpl
+
+LGPL 与 GPL 代码的移植放在 [`copyleft/`](copyleft) 下的独立包里，各自沿用上游许可，因此 `chem-rs` 本身始终是 MIT/Apache-2.0，也不依赖它们：
+[`chem-rs-lgpl`](copyleft)（LGPL-2.1-only）：`chem_rs_lgpl.ase` 是 ASE 的 `EMT` 计算器（周期镜像邻居搜索与两遍计算，能量、力、应力误差 1e-13，每个 MD 步快 7–13 倍）；
+`chem_rs_lgpl.propka` 是 PROPKA 的去溶剂化循环与骨架基团筛除（pKa 与各项贡献完全一致，每个蛋白快 2–4 倍，20,900 原子从 31 秒降到 7 秒）。
+[`chem-rs-gpl`](copyleft/gpl)（GPL-2.0-only）：`chem_rs_gpl.rampy` 把 RamPy 的 ALS、arPLS、drPLS、Whittaker 基线改为 O(n) 带状求解（RamPy 每次调用都构造稠密的 n × n 矩阵），
+结果在舍入误差内一致，快 10–2,500 倍。每个包都有 `install()`、与上游的对照测试和自己的基准脚本，详见各包 README。
+
 ### 安装
 
 ```bash
@@ -558,8 +585,8 @@ maturin develop --release     # 在仓库根目录执行
 
 ### 路线图与许可
 
-本次发布包含第 1 批（化学式、线性表示法）、第 2 批（质谱、核磁与光谱、电化学）、第 3 批（量化工具）、第 4 批（材料）和第 5 批（生物大分子与自由能）；第 6 批（纯 Python 化学信息学）已实测，无需移植。下一步：独立的 LGPL/GPL wheel（PROPKA 去溶剂化、ASE 的 EMT 与 extxyz、RamPy 基线、galvani）以及 MORFEUS 锥角。
-GPL/LGPL 的移植会放进独立 wheel，本 wheel 始终保持宽松许可。chem-rs 以 MIT 或 Apache-2.0 双许可发布（任选其一）；移植代码保留上游许可，
+本次发布包含第 1 批（化学式、线性表示法）、第 2 批（质谱、核磁与光谱、电化学）、第 3 批（量化工具）、第 4 批（材料）和第 5 批（生物大分子与自由能）；第 6 批（纯 Python 化学信息学）已实测，无需移植。第 6 批之后又加入了 MORFEUS 的锥角与立体角；copyleft 部分（ASE EMT、PROPKA、RamPy）作为上文的两个独立包发布。galvani 与 ASE 的 extxyz 实测后不移植（已向量化 / 已经够快），因此 A 级所有库都已移植或写明了理由。
+GPL/LGPL 的移植会放进独立 wheel，本 wheel 始终保持宽松许可。chem-rs 以 MIT 或 Apache-2.0 双许可发布（任选其一），独立的 copyleft 包沿用上游许可（`chem-rs-lgpl` 为 LGPL-2.1-only，`chem-rs-gpl` 为 GPL-2.0-only）；移植代码保留上游许可，
 见各 crate 的 `license` 字段与 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
 
 维护者：**Fe（[@FelixJiashengFu](https://github.com/FelixJiashengFu)）**，见 [CONTRIBUTORS.md](CONTRIBUTORS.md)。

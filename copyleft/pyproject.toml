@@ -1,0 +1,19 @@
+[build-system]
+requires = ["maturin>=1.7,<2"]
+build-backend = "maturin"
+
+[project]
+name = "chem-rs-lgpl"
+version = "0.1.0"
+description = "Rust (PyO3) ports of LGPL chemistry code: ASE's EMT calculator"
+readme = "README.md"
+license = "LGPL-2.1-only"
+authors = [{ name = "Fe (@FelixJiashengFu)" }]
+requires-python = ">=3.10"
+dependencies = ["numpy>=1.24"]
+
+[tool.maturin]
+manifest-path = "python/Cargo.toml"
+python-source = "python"
+module-name = "chem_rs_lgpl._core"
+features = ["pyo3/extension-module"]

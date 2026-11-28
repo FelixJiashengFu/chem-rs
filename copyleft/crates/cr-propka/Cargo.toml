@@ -1,0 +1,8 @@
+[package]
+name = "cr-propka"
+description = "Rust kernels for PROPKA's desolvation term and backbone-interaction search"
+version.workspace = true
+authors.workspace = true
+edition.workspace = true
+license = "LGPL-2.1-only"
+publish = false

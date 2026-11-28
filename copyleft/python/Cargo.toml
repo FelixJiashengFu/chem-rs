@@ -1,0 +1,17 @@
+[package]
+name = "chem-rs-lgpl-py"
+version.workspace = true
+authors.workspace = true
+edition.workspace = true
+license = "LGPL-2.1-only"
+publish = false
+
+[lib]
+name = "_core"
+crate-type = ["cdylib"]
+
+[dependencies]
+pyo3 = { version = "0.30", features = ["extension-module", "abi3-py310"] }
+numpy = "0.30"
+cr-ase-emt = { path = "../crates/cr-ase-emt" }
+cr-propka = { path = "../crates/cr-propka" }

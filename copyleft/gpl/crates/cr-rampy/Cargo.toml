@@ -1,0 +1,8 @@
+[package]
+name = "cr-rampy"
+description = "Banded solvers for RamPy's Whittaker-type baselines (ALS, arPLS, drPLS, Whittaker)"
+version.workspace = true
+authors.workspace = true
+edition.workspace = true
+license = "GPL-2.0-only"
+publish = false
