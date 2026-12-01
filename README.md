@@ -1,7 +1,7 @@
 # chem-rs
 
-**Rust acceleration for the Python chemistry stack: formulas, SMILES/SELFIES, mass spectrometry, NMR and spectroscopy, electrochemistry, quantum-chemistry tooling, materials, biomolecules and free energy.**<br>
-**为 Python 化学生态提供 Rust 加速：化学式、SMILES/SELFIES、质谱、核磁与光谱、电化学、量化工具、材料、生物大分子与自由能。**
+**Rust acceleration for the Python chemistry stack: formulas, SMILES/SELFIES, mass spectrometry, NMR and spectroscopy, electrochemistry, quantum-chemistry tooling, materials, biomolecules and free energy, and LLM synthesis planning (MSP-LLM).**<br>
+**为 Python 化学生态提供 Rust 加速：化学式、SMILES/SELFIES、质谱、核磁与光谱、电化学、量化工具、材料、生物大分子与自由能，以及大模型合成路线规划（MSP-LLM）。**
 
 [English](#english) · [中文](#中文)
 
@@ -230,7 +230,7 @@ Profiled; nothing here pays back a port:
 
 ### Validation
 
-`tests/` (1,072 test cases; the copyleft packages have 145 more) runs the installed upstream library and chem-rs on the same inputs and compares the
+`tests/` (1,097 test cases; the copyleft packages have 145 more) runs the installed upstream library and chem-rs on the same inputs and compares the
 **complete observable result**: values, value types, key order, object identity where upstream shares objects,
 exception types and messages, and log records.
 
@@ -323,6 +323,79 @@ environment because xyz2graph pins an older networkx. JARVIS's `get_all_distribu
 19 s upstream and 0.1 s here (190×). The matminer and pymatgen gains come from skipping Python object construction and
 a quadratic search, not from Rust, and are labelled that way above. The same goes for ProLIF. pymbar's timeseries code was
 already NumPy-vectorised per lag, so its 8–11× comes from parallel lags and not building temporary arrays.
+
+### MSP-LLM synthesis planning: `chem_rs.msp`
+
+[MSP-LLM](https://arxiv.org/abs/2602.07543) (Noh et al., NeurIPS 2026) fine-tunes two LoRA adapters on Llama 3.1 8B
+Instruct for inorganic solid-state synthesis: one predicts the precursors of a target (PP), the other the operation
+sequence for a target and its precursors (SOP). `chem_rs.msp` is a clean-room rewrite of everything around the model,
+in Rust (crate `cr-msp`) and without pymatgen. Generation stays in PyTorch, and the
+[published adapters](https://huggingface.co/HeewoongNoh/Llama-3.1-8B-MSP-LLM-adapters) are downloaded from the Hub
+when the planner starts; they are not part of chem-rs.
+
+```python
+from chem_rs import msp
+
+planner = msp.Planner.from_pretrained()   # CUDA GPU, pip install "chem-rs[msp]", Llama 3.1 licence accepted on the Hub
+for route in planner.plan("La0.7Sr0.3MnO3")[:3]:
+    print(f"{route.score:.2f}", route.precursors, route.amounts, route.operations)
+```
+
+| Part | What it does |
+|---|---|
+| `pp_messages`, `sop_messages` | the prompts, byte-identical to the training data (checked against all 1,094 PP and SOP test prompts of the release) |
+| `parse_outputs` | reads the Python-list answers, closes truncated ones (flagged), checks the group, type and operation vocabularies and every formula |
+| `reduced_key` | formula normalisation with the same equality as pymatgen's `reduced_formula` (`Sr3Sm(PO4)3` = `Sr6Sm2P6O24`), tested against pymatgen on 4,100 fuzzed formulas |
+| `material_group`, `types_present` | the paper's labelling rules; they reproduce all 1,094 gold labels of the test set |
+| `evaluate`, `eval_pp`, `eval_sop`, `eval_msp`, `eval_msp_relaxed` | the paper's metrics (top-K exact match, NED, LCS-F1, multiset F1, relaxed MSP) |
+| `coverage`, `mass_balance`, `check_precursor_sets` | every source element (metals, metalloids, P, S, Se) supplied; positive amounts that balance them, also when two precursors share an element (Si3N4 + SiO2) |
+| `rerank_beams` | merges beam entries that name the same precursor set; optionally moves unbalanced sets down |
+| `FrequencyBaseline` | the lookup-table baseline the paper does not report |
+| `split_records`, `audit_split` | group-aware splits (formula text, reduced formula, chemical system) and a leakage audit |
+| `Planner` | PP beam, checks, SOP on the `top_m` best balanced sets, routes ranked by joint beam probability; an optional `thermo(target, precursors, amounts)` scorer (for example a reaction energy) is added to the score |
+
+What the released predictions show (paper Split 1, 1,094 test targets):
+
+- **Exact reproduction.** Llama PP top-1/3/5/10 70.75 / 85.56 / 91.68 / 94.97 %, SOP top-10 exact 26.51 %
+  (NED 0.7174, LCS 0.8075, F1 0.8353), MSP 4.75 / 9.69 / 13.35 / 18.19 %; Qwen likewise. Identical to an independent
+  pymatgen-based scorer to 1e-12. (The released `llama_ver1_selected_precs.json` differs from the PP top-1 for 2
+  targets; MSP is the same either way.)
+- **The baseline the paper leaves out.** A frequency table reaches PP top-1/3/5/10 63.25 / 78.52 / 82.27 / 86.01 %,
+  SOP top-K 7.40 / 13.44 / 18.01 / 25.05 % (model: 6.40 / 13.71 / 19.20 / 26.51 %, top-10 NED 0.7067 vs 0.7174) and
+  MSP 4.20 / 8.14 / 10.69 / 15.72 % (the paper's best baseline: 3.75 % top-10). The model's PP advantage is real
+  (+7.5 points top-1); its SOP advantage over a lookup table is small.
+- **Leakage is smaller than feared.** "Target-disjoint" in the paper means distinct formula strings. Re-splitting
+  the release by formula text (seed 42), 7.0 % of test targets have a training target with the same reduced formula
+  and 57.4 % share a chemical system; split by chemical system, both are 0 %. Yet on Split 1 PP top-1 is 74.7 % for
+  the 447 targets whose chemical system never occurs in training and 76.3 % for near-duplicates (L1 < 0.05), so
+  near-duplicates do not inflate PP. Targets whose reduced formula is in training score only 49.3 %: the same
+  compound is made from different precursors in different papers.
+- **Chemistry checks are a guard, not a lever.** 99.94 % of the 10,851 recorded precursor sets cover and balance their
+  target (the 7 that do not are extraction errors such as CuZrSe3 from Cu, Cu2Se and Zr). The models' top-1 sets
+  balance 100 % (Llama) and 99.5 % (Qwen) of the time, so moving unbalanced sets down changes top-1 by 0.1 point at most.
+- **Beam duplicates.** 35 % of Llama PP beams name the same set twice (another order, group label or spelling).
+  Merging them frees slots: top-3 85.56 → 86.11 %, top-5 91.68 → 91.86 % (with the balance rerank 86.29 / 91.96 %).
+
+Benchmarks (`bench/bench_msp.py`, 4 cores):
+
+| Case | Size | Reference | Reference time | chem_rs.msp | Speed-up |
+|---|---|---|---:|---:|---:|
+| reduced formula of every name | 81,810 formulas | pymatgen `reduced_formula` | 964 ms | 22.3 ms | 43× |
+| parse beam outputs | 20,000 answers | `ast.literal_eval` (no checks) | 304 ms | 49.1 ms | 6× |
+| PP top-K exact match | 2,000 targets × 10 beams | the paper's scorer (pymatgen + `ast`) | 1.43 s | 26.6 ms | 54× |
+| SOP top-K exact match | 2,000 targets × 10 beams | the paper's scorer | 231 ms | 21.1 ms | 11× |
+| split audit (nearest L1 neighbour) | 400 test × 1,600 train | NumPy + pymatgen | 88.7 ms | 11.4 ms | 8× |
+| paper Split 1, PP + SOP + MSP | 1,094 targets | the paper's scorer | 905 ms | 37.9 ms | 24× |
+
+`tests/test_msp.py` checks all of the above; with `MSP_LLM_DATA` pointing at the MSP-LLM release it also reproduces
+the paper's tables and every test prompt. The planner is tested with a stand-in generator: the adapters themselves
+have not been run from chem-rs yet (no GPU here). `HFGenerator` follows the release's inference script (4-bit NF4 base,
+chat template, beam search with 10 beams, 128 new tokens for PP and 256 for SOP).
+
+**Built with Llama.** The adapters are Llama 3.1 derivatives under the Llama 3.1 Community License and Acceptable Use
+Policy. The MSP-LLM repository has no licence, so none of its code is included; `cr-msp` is written from the paper and
+the released data formats. The training data derive from the text-mined synthesis dataset of Kononova et al. (2019,
+CC BY 4.0); chem-rs ships none of it.
 
 ### Themed packages: cryst-rs, spectra-rs, qc-rs
 
@@ -543,7 +616,7 @@ CGRtools（已被 Chython 取代，在当前 Cython 下无法从源码构建）�
 
 ### 验证
 
-`tests/`（1,072 个测试用例；copyleft 包另有 145 个）在同样的输入上分别调用已安装的上游库和 chem-rs，比较**全部可观察结果**：数值、类型、键顺序、
+`tests/`（1,097 个测试用例；copyleft 包另有 145 个）在同样的输入上分别调用已安装的上游库和 chem-rs，比较**全部可观察结果**：数值、类型、键顺序、
 上游共享对象时的对象身份、异常类型与信息、日志记录。语料包括 RDKit wheel 自带数据中的约 3,500 个真实分子（规范、凯库勒式、随机原子顺序）、
 数千个随机生成与随机破坏的化学式和 SMILES（严格与非严格模式），以及节点编号任意的随机图。
 第 2 批另有：随机与网格对齐的质谱（平局、贴近容差的峰）、1–7 自旋随机体系与简并体系、约 5,000 条随机与破损肽段（含 B/J/O/U/X/Z、自定义组成、6 套 pK、7 套保留系数）、
@@ -559,6 +632,49 @@ Pyteomics 的原位替换每次调用快 3–16 倍（剩下的是 Python 调用
 xyz2graph 上游的时间和内存都随 n² 增长：5,000 原子快 50 倍，100,000 原子上游需要 240 GB 内存，chem-rs 约 0.5 秒（`bench/bench_xyz2graph.py`，因 xyz2graph 锁定旧版 networkx 需在独立环境运行）。
 JARVIS 的 `get_all_distributions` 在 216 原子晶胞上从 19 秒降到 0.1 秒（190 倍）；matminer 与 pymatgen 的加速来自省去 Python 对象构建和平方复杂度的搜索，不是来自 Rust，表中已如实标注；ProLIF 同理。pymbar 的时间序列代码本来就按滞后向量化，8–11 倍来自并行计算各滞后、不再构建临时数组。
 impedance.py 的拟合快 7 倍且迭代过程逐位相同，`simulate()` 是 Rust 求值器。
+
+### MSP-LLM 合成路线规划：`chem_rs.msp`
+
+[MSP-LLM](https://arxiv.org/abs/2602.07543)（Noh 等，NeurIPS 2026）在 Llama 3.1 8B Instruct 上微调了两个 LoRA 适配器，用于无机固相合成：
+一个预测目标物的前驱体（PP），一个根据目标物与前驱体预测操作序列（SOP）。`chem_rs.msp` 把模型之外的全部环节用 Rust 重新写了一遍（crate `cr-msp`，
+不依赖 pymatgen，未复制原代码）。生成仍在 PyTorch 中完成，[已发布的适配器](https://huggingface.co/HeewoongNoh/Llama-3.1-8B-MSP-LLM-adapters)
+在规划器启动时从 Hub 下载，不随 chem-rs 分发。
+
+```python
+from chem_rs import msp
+
+planner = msp.Planner.from_pretrained()   # 需 CUDA GPU、pip install "chem-rs[msp]"，并在 Hub 上接受 Llama 3.1 许可
+for route in planner.plan("La0.7Sr0.3MnO3")[:3]:
+    print(f"{route.score:.2f}", route.precursors, route.amounts, route.operations)
+```
+
+组成：与训练数据逐字节一致的提示词（`pp_messages`、`sop_messages`，已对照发布数据中全部 1,094 条 PP 与 SOP 测试提示）；容错的答案解析（`parse_outputs`，
+截断的输出会补全并标记，同时校验类别、前驱体类型、操作词表和每个化学式）；与 pymatgen `reduced_formula` 判等规则相同的化学式规范化（`reduced_key`，
+`Sr3Sm(PO4)3` = `Sr6Sm2P6O24`，在 4,100 个随机化学式上与 pymatgen 对照）；论文的标注规则（`material_group`、`types_present`，复现测试集全部 1,094 个标注）；
+论文的全部指标（`evaluate` 等）；化学检查（`coverage`、`mass_balance`：源元素齐全、存在全部为正的配比，两种前驱体提供同一元素时也能判断，如 Si3N4 + SiO2）；
+束搜索去重重排（`rerank_beams`）；论文没有报告的频率基线（`FrequencyBaseline`）；按化学式、约化式或化学体系的分组划分与泄漏审计（`split_records`、`audit_split`）；
+以及 `Planner`：PP 束搜索 → 化学检查 → 对最好的 `top_m` 组配平前驱体做 SOP → 按联合束概率排序，可选的 `thermo(target, precursors, amounts)` 热力学打分（如反应能）加到总分上。
+
+在发布的预测结果上（论文 Split 1，1,094 个测试目标）：
+
+- **逐项复现。** Llama 的 PP top-1/3/5/10 为 70.75 / 85.56 / 91.68 / 94.97 %，SOP top-10 精确匹配 26.51 %（NED 0.7174、LCS 0.8075、F1 0.8353），
+  MSP 4.75 / 9.69 / 13.35 / 18.19 %，Qwen 同样一致；与独立的 pymatgen 实现相差不超过 1e-12。
+- **论文缺的基线。** 一张频率表就能做到 PP 63.25 / 78.52 / 82.27 / 86.01 %，SOP top-K 7.40 / 13.44 / 18.01 / 25.05 %（模型 6.40 / 13.71 / 19.20 / 26.51 %），
+  MSP 4.20 / 8.14 / 10.69 / 15.72 %（论文最好的基线 top-10 只有 3.75 %）。PP 上模型的优势是真的（top-1 高 7.5 个点），SOP 上比查表只好一点。
+- **泄漏没有担心的那么严重。** 论文的“目标不重叠”指化学式字符串不同。按字符串重新划分时，7.0 % 的测试目标在训练集里有约化式相同的化合物，
+  57.4 % 共享化学体系；按化学体系划分则都是 0 %。但在 Split 1 上，化学体系从未在训练集出现的 447 个目标 PP top-1 为 74.7 %，近似重复（L1 < 0.05）的为 76.3 %，
+  近似重复并没有抬高 PP。约化式在训练集出现过的目标反而只有 49.3 %：同一个化合物在不同论文里用不同前驱体合成。
+- **化学检查是护栏，不是杠杆。** 10,851 条记录的前驱体中 99.94 % 能覆盖并配平目标（不能的 7 条是抽取错误，如 CuZrSe3 用 Cu、Cu2Se、Zr，硒不够）。
+  模型的 top-1 配平率为 100 %（Llama）与 99.5 %（Qwen），所以把不能配平的候选往后排，top-1 最多变 0.1 个点。
+- **束内重复。** 35 % 的 Llama PP 束里同一组前驱体出现了两次（顺序、类别标签或写法不同）。合并后腾出位置：top-3 85.56 → 86.11 %，top-5 91.68 → 91.86 %
+  （再加配平重排为 86.29 / 91.96 %）。
+
+基准见上方英文表格（`bench/bench_msp.py`）：论文 Split 1 的完整评测快 24 倍，PP 打分快 54 倍，化学式规范化快 43 倍。`tests/test_msp.py` 覆盖以上全部；
+设置 `MSP_LLM_DATA` 指向 MSP-LLM 发布数据时还会复现论文表格与每一条测试提示。规划器目前只用替身生成器测试过，适配器本身还没有在 chem-rs 里跑过（这里没有 GPU）；
+`HFGenerator` 按发布的推理脚本设置（4-bit NF4 底座、对话模板、10 束搜索、PP 128 与 SOP 256 个新 token）。
+
+**Built with Llama。** 适配器是 Llama 3.1 的衍生模型，受 Llama 3.1 社区许可与可接受使用政策约束。MSP-LLM 仓库没有许可证，因此不包含其任何代码；
+`cr-msp` 依据论文与发布的数据格式编写。训练数据来自 Kononova 等（2019，CC BY 4.0）的文本挖掘合成数据集，chem-rs 不包含这些数据。
 
 ### 主题包：cryst-rs、spectra-rs、qc-rs
 

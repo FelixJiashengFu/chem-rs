@@ -27,10 +27,22 @@ the code it ports; the original copyright notices are reproduced here.
 | `chem_rs.matminer`, `chem_rs.pymatgen` (Python) | matminer 0.10.1 (RDF, PRDF); pymatgen 2026.10 (`get_unique_families`) | © The Regents of the University of California (LBNL); Pymatgen Development Team | BSD-3-Clause; MIT |
 | `cr-pymbar` | pymbar 4.0.3 (`timeseries`) | Levi N. Naden, Jaime Rodriguez-Guerra, Michael R. Shirts, John D. Chodera and contributors | MIT |
 | `chem_rs.prolif` (Python) | ProLIF 2.2.3 (`VdWContact`) | Cédric Bouysset and contributors | Apache-2.0 |
+| `cr-msp` | formula grammar and `reduced_formula` equality of pymatgen 2026.10 `Composition` (re-implemented, no code copied) | Pymatgen Development Team | MIT |
 | `copyleft/crates/cr-ase-emt` (package `chem-rs-lgpl`) | ASE 3.29 (`ase/calculators/emt.py`) | © ASE developers | LGPL-2.1-or-later |
 | `copyleft/crates/cr-propka`, `chem_rs_lgpl.propka` (package `chem-rs-lgpl`) | PROPKA 3.5.1 (`energy.py`, `determinants.py`) | © Jensen group and PROPKA contributors | LGPL-2.1 |
 | `copyleft/gpl/crates/cr-rampy`, `chem_rs_gpl.rampy` (package `chem-rs-gpl`) | RamPy 0.6.4 (`baseline.py`, `filters.py`) | © Charles Le Losq and contributors | GPL-2.0 |
 | `cr-numpy`, `cr-chemotools`, `cr-pyteomics`, `cr-pymbar` | NumPy pairwise summation, CPython `sum()` compensation | © NumPy Developers; © Python Software Foundation | BSD-3-Clause; PSF-2.0 |
+
+**MSP-LLM (`cr-msp`, `chem_rs.msp`).** Not a port. The MSP-LLM repository (Noh et al., "MSP-LLM", arXiv 2602.07543,
+NeurIPS 2026) carries no licence, so no code from it is included. `cr-msp` is written from the paper and from the
+released data formats: the prompt texts are reproduced only so that the published adapters receive the input they
+were trained on; the material-group rule follows the paper's description (after ElemwiseRetro, Kim et al.);
+the metrics follow the paper's definitions. The adapters
+(`HeewoongNoh/Llama-3.1-8B-MSP-LLM-adapters`) are not distributed with chem-rs; `chem_rs.msp.Planner` downloads them
+at run time together with the base model `meta-llama/Meta-Llama-3.1-8B-Instruct`. Both are Llama Materials under the
+Llama 3.1 Community License Agreement (© Meta Platforms, Inc.) and its Acceptable Use Policy, which users accept on
+the Hugging Face Hub. Built with Llama. The MSP-LLM data derive from the text-mined solid-state synthesis dataset of
+Kononova et al., Scientific Data 6, 203 (2019), released under CC BY 4.0; chem-rs ships none of it.
 
 The full text of the Apache-2.0 licence is in `LICENSE-APACHE`; MIT in `LICENSE-MIT`; LGPL-2.1 in `copyleft/LICENSE`; GPL-2.0 in `copyleft/gpl/LICENSE`. The copyleft packages are separate distributions: the `chem-rs` wheel contains none of their code. ISC terms: permission to use, copy, modify and distribute with or without fee is granted, provided the copyright notice and this permission notice appear in all copies. BSD-3-Clause terms: redistribution
 and use in source and binary forms, with or without modification, are permitted provided that (1) redistributions of

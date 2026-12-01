@@ -1,0 +1,13 @@
+[package]
+name = "cr-msp"
+description = "CPU side of MSP-LLM synthesis planning: formula keys, material groups, precursor types, prompts, output parsing, chemistry checks, metrics and split audits"
+version.workspace = true
+authors.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license = "MIT OR Apache-2.0"
+repository.workspace = true
+publish = false
+
+[dependencies]
+rayon.workspace = true
