@@ -20,6 +20,7 @@ dependencies = [
  "cr-matchms",
  "cr-molmass",
  "cr-morfeus",
+ "cr-msp",
  "cr-nmrsim",
  "cr-numpress",
  "cr-periodictable",
@@ -75,6 +76,13 @@ version = "0.1.0"
 
 [[package]]
 name = "cr-morfeus"
+version = "0.1.0"
+dependencies = [
+ "rayon",
+]
+
+[[package]]
+name = "cr-msp"
 version = "0.1.0"
 dependencies = [
  "rayon",

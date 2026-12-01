@@ -32,4 +32,5 @@ cr-morfeus = { path = "../crates/cr-morfeus" }
 cr-xyz2graph = { path = "../crates/cr-xyz2graph" }
 cr-jarvis = { path = "../crates/cr-jarvis" }
 cr-pymbar = { path = "../crates/cr-pymbar" }
+cr-msp = { path = "../crates/cr-msp" }
 num-complex = "0.4"
