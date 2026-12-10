@@ -9,16 +9,46 @@ is kept out of the main `chem-rs` wheel so that one stays MIT/Apache-2.0. `chem-
 
 | Module 模块 | Upstream 上游 | What runs in Rust | Rust 中运行的部分 | Results 结果 | Speed-up 加速 |
 |---|---|---|---|---|---:|
-| `chem_rs_lgpl.ase` | [ASE](https://gitlab.com/ase/ase) 3.29 `EMT` | periodic-image cell-list neighbour search and both EMT passes (energies, forces, stress) | 周期镜像格子链表邻居搜索与 EMT 两遍计算（能量、力、应力） | to 1e-13 (NumPy's SIMD `exp` is not reproduced bit for bit) / 误差 1e-13 | 7–13× per MD step |
+| `chem_rs_lgpl.ase` | [ASE](https://gitlab.com/ase/ase) 3.29–3.30 `EMT` | periodic-image cell-list neighbour search and both EMT passes (energies, forces, stress) | 周期镜像格子链表邻居搜索与 EMT 两遍计算（能量、力、应力） | tested with numerical tolerances / 以数值容差比较 | 7–13× per MD step in the original benchmark |
 | `chem_rs_lgpl.propka` | [PROPKA](https://github.com/jensengroup/propka) 3.5 | `radial_volume_desolvation` over all heavy atoms; ruling out backbone groups beyond every hydrogen-bond cutoff | 遍历所有重原子的去溶剂化项；排除超出所有氢键截断的骨架基团 | identical pKa values and determinants / pKa 与各项贡献完全一致 | 2–4× per protein |
 
-```python
-from chem_rs_lgpl import ase, propka
-ase.install()      # ase.calculators.emt.EMT is now the Rust one / 之后 EMT 即为 Rust 版
-propka.install()   # propka.run.single(...) uses the Rust loops / propka.run.single 使用 Rust 循环
+## Install and use · 安装与使用
+
+From the repository root in an activated virtual environment with Rust 1.85 or newer and Python 3.10 or newer. Select `ase`, `propka`, or both. Python 3.10 resolves ASE 3.29 because ASE 3.30 requires Python 3.11 or newer.
+
+在仓库根目录的虚拟环境中运行，需 Rust 1.85+ 和 Python 3.10+。方括号内可以只选 `ase` 或 `propka`。Python 3.10 会解析到 ASE 3.29。
+
+```sh
+python -m pip install './copyleft[ase,propka]'
 ```
 
-Benchmarks (4-core x86-64 VM, Python 3.13; `bench/bench_emt.py`, `bench/bench_propka.py`):
+```python
+from ase.build import bulk
+from chem_rs_lgpl.ase import EMT
+
+atoms = bulk("Cu", "fcc", a=3.6).repeat((2, 2, 2))
+atoms.calc = EMT()
+print(atoms.get_potential_energy(), atoms.get_forces().shape)
+```
+
+For existing code, call `chem_rs_lgpl.ase.install()` before importing `ase.calculators.emt.EMT` and use `uninstall()` to restore the module attribute. For PROPKA, install before creating the model with `propka.run.single()`. The aliases are process-wide and previously captured objects keep their original bindings.
+
+已有 ASE 代码可先调用 `chem_rs_lgpl.ase.install()`，再导入 EMT。运行 PROPKA 时先安装补丁，再调用 `propka.run.single()` 创建模型。补丁作用于当前进程，`uninstall()` 恢复上游模块属性。
+
+```python
+from chem_rs_lgpl import propka
+from propka.run import single
+
+propka.install()
+try:
+    molecule = single("structure.pdb", write_pka=False)
+finally:
+    propka.uninstall()
+```
+
+## Measurements and verification · 实测与验证
+
+Historical benchmarks from a four-core x86-64 VM running Python 3.13. Reproduce with [EMT](bench/bench_emt.py) or [PROPKA](bench/bench_propka.py).
 
 | Case | Size | Upstream | chem-rs-lgpl | Speed-up |
 |---|---|---:|---:|---:|
@@ -28,11 +58,12 @@ Benchmarks (4-core x86-64 VM, Python 3.13; `bench/bench_emt.py`, `bench/bench_pr
 | PROPKA `run.single` (1ia1) | 3,243 atoms | 0.88 s | 0.21 s | 4.1× |
 | PROPKA `run.single` (1of6) | 20,912 atoms | 30.8 s | 7.08 s | 4.4× |
 
-Tests (`tests/`): EMT against ASE for all 11 parameterised elements, alloys, primitive and triclinic cells, slabs,
-clusters without a cell, atoms outside the cell, `asap_cutoff`, MD steps with changing species, unsupported
-elements; PROPKA against PROPKA on the PoseBusters and ProLIF example proteins (every group's pKa, buried
-fraction, desolvation energy and determinant list, compared as exact floats). PROPKA on 1of6 (20,912 atoms) was
-checked the same way.
+From the repository root, run the parity tests with the published PoseBusters example structures. EMT tests compare energies, forces and stress across bulk, slab, cluster and mixed-species structures. PROPKA tests compare each reported group's pKa, buried fraction, desolvation energy and determinants exactly on the selected fixtures.
 
-Build: `pip install maturin && maturin develop --release` in this directory.
+```sh
+python -m pip install pytest 'posebusters==0.6.5'
+python -m pytest copyleft/tests
+cargo test --locked --workspace --manifest-path copyleft/Cargo.toml
+```
+
 Maintained by **Fe ([@FelixJiashengFu](https://github.com/FelixJiashengFu))**.

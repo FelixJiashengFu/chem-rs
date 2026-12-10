@@ -1,17 +1,17 @@
 """chem_rs_lgpl.propka against PROPKA 3.5: identical pKa values and determinants."""
 import glob
-import logging
 import os
+from types import SimpleNamespace
 
 import pytest
 
 propka = pytest.importorskip("propka")
 import propka.run as prun  # noqa: E402
+from propka.atom import Atom  # noqa: E402
+from propka.conformation_container import ConformationContainer  # noqa: E402
+from propka.parameters import Parameters  # noqa: E402
 
 from chem_rs_lgpl import propka as rpk  # noqa: E402
-
-logging.disable(logging.CRITICAL)
-
 
 def pdbs():
     out = []
@@ -57,4 +57,30 @@ def test_identical(path):
 
 
 def test_some_pdbs_found():
+    pytest.importorskip("posebusters")
     assert len(PDBS) >= 3
+
+
+def test_desolvation_uses_current_atom_coordinates_and_parameters():
+    parameters = Parameters(VanDerWaalsVolume={"C4": 1.0})
+    conformation = ConformationContainer("test", parameters, None)
+    center = Atom()
+    center.conformation_container = conformation
+    neighbor = Atom()
+    neighbor.element, neighbor.name, neighbor.res_num = "C", "CB", 1
+    neighbor.x = 2.0
+    conformation.atoms = [center, neighbor]
+    group = SimpleNamespace(atom=center, x=0.0, y=0.0, z=0.0, charge=1.0)
+
+    def energy_matches_upstream():
+        rpk.radial_volume_desolvation(parameters, group)
+        actual = group.energy_volume, group.num_volume
+        propka.energy.radial_volume_desolvation(parameters, group)
+        assert actual == (group.energy_volume, group.num_volume)
+        return group.energy_volume
+
+    initial = energy_matches_upstream()
+    parameters.VanDerWaalsVolume["C4"] = 2.0
+    assert energy_matches_upstream() == 2 * initial
+    neighbor.x = 50.0
+    assert energy_matches_upstream() == 0.0

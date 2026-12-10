@@ -1,7 +1,8 @@
-"""xyz2graph needs its own environment (it pins an older networkx); run there:
-python bench/bench_xyz2graph.py"""
-import os
-import tempfile
+"""Run in the isolated environment described in docs/BENCHMARKS.md."""
+from importlib.metadata import version
+import platform
+from pathlib import Path
+from tempfile import TemporaryDirectory
 import time
 
 import numpy as np
@@ -19,19 +20,36 @@ def tmin(f, rounds=3):
     return best
 
 
-rng = np.random.default_rng(0)
-d = tempfile.mkdtemp()
-for n in (1000, 5000, 100000):
-    L = (n / 0.1) ** (1 / 3)
-    p = os.path.join(d, f"{n}.xyz")
-    with open(p, "w") as fh:
-        fh.write(f"{n}\n\n" + "".join(f"{e} {a:.5f} {b:.5f} {c:.5f}\n" for e, (a, b, c) in
-                                      zip(rng.choice(["C", "H", "N", "O"], n), rng.uniform(0, L, (n, 3)))))
-    # upstream's dense n x n x 3 difference array needs 24 n^2 bytes (9.6 GB at 20,000 atoms)
-    up = tmin(lambda: MolGraph().read_xyz(p)) if n <= 5000 else None
-    rx.install()
-    rs = tmin(lambda: MolGraph().read_xyz(p))
-    rx.uninstall()
-    ups = f"{up * 1e3:.3g} ms" if up else f"needs {24 * n * n / 1e9:,.0f} GB"
-    sp = f"{up / rs:,.0f}×" if up else "–"
-    print(f"| xyz2graph | MolGraph().read_xyz | {n:,} atoms | {ups} | {rs * 1e3:.3g} ms | – | {sp} | – |")
+def main():
+    print(f"{platform.system()} {platform.machine()}, Python {platform.python_version()}. Minimum of 3 rounds.")
+    print(f"chem-rs {version('chem-rs')}, xyz2graph {version('xyz2graph')}, NumPy {np.__version__}.")
+    print("\n| Case | Size | Upstream | chem-rs | Speed-up |")
+    print("|---|---|---:|---:|---:|")
+    rng = np.random.default_rng(0)
+    with TemporaryDirectory() as directory:
+        for n in (1000, 5000, 100000):
+            length = (n / 0.1) ** (1 / 3)
+            path = Path(directory) / f"{n}.xyz"
+            with path.open("w", encoding="utf-8") as xyz_file:
+                xyz_file.write(f"{n}\n\n")
+                for element, (x, y, z) in zip(rng.choice(["C", "H", "N", "O"], n), rng.uniform(0, length, (n, 3))):
+                    xyz_file.write(f"{element} {x:.5f} {y:.5f} {z:.5f}\n")
+
+            def read_xyz():
+                MolGraph().read_xyz(path)
+
+            # The dense n x n x 3 float64 displacement array alone needs 24 n^2 bytes.
+            upstream = tmin(read_xyz) if n <= 5000 else None
+            rx.install()
+            try:
+                rust = tmin(read_xyz)
+            finally:
+                rx.uninstall()
+            upstream_text = (f"{upstream * 1e3:.3g} ms" if upstream is not None
+                             else f"Untimed ({24 * n * n / 1e9:,.0f} GB estimated array)")
+            speedup = f"{upstream / rust:,.0f}×" if upstream is not None else "–"
+            print(f"| MolGraph().read_xyz | {n:,} atoms | {upstream_text} | {rust * 1e3:.3g} ms | {speedup} |")
+
+
+if __name__ == "__main__":
+    main()

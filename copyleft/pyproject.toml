@@ -5,12 +5,16 @@ build-backend = "maturin"
 [project]
 name = "chem-rs-lgpl"
 version = "0.1.0"
-description = "Rust (PyO3) ports of LGPL chemistry code: ASE's EMT calculator"
+description = "Rust (PyO3) ports of ASE's EMT calculator and PROPKA kernels"
 readme = "README.md"
 license = "LGPL-2.1-only"
 authors = [{ name = "Fe (@FelixJiashengFu)" }]
 requires-python = ">=3.10"
 dependencies = ["numpy>=1.24"]
+
+[project.optional-dependencies]
+ase = ["ase>=3.29,<3.31"]
+propka = ["propka~=3.5.1"]
 
 [tool.maturin]
 manifest-path = "python/Cargo.toml"

@@ -3,11 +3,23 @@
 //! compression (pic, counts) and short logged float (slof, intensities).
 
 #[derive(Debug, PartialEq)]
-pub enum Error { Corrupt(&'static str), Overflow }
+pub enum Error { Corrupt(&'static str), InvalidInput(&'static str), Overflow }
 
 fn encode_fixed_point(fp: f64, out: &mut Vec<u8>) { out.extend(fp.to_be_bytes()); }
 
 fn decode_fixed_point(d: &[u8]) -> f64 { let mut b = [0u8; 8]; b.copy_from_slice(&d[..8]); f64::from_be_bytes(b) }
+
+fn valid_fixed_point(fp: f64) -> bool { fp.is_finite() && fp > 0.0 }
+
+fn validate_encoder(data: &[f64], fp: f64) -> Result<(), Error> {
+    if !data.is_empty() && !valid_fixed_point(fp) {
+        return Err(Error::InvalidInput("fixed point must be positive and finite"));
+    }
+    if data.iter().any(|x| !x.is_finite() || *x < 0.0) {
+        return Err(Error::InvalidInput("data must be nonnegative and finite"));
+    }
+    Ok(())
+}
 
 /// Half-byte integer encoding; appends half bytes (low nibble significant).
 fn encode_int(x: u32, hb: &mut Vec<u8>) {
@@ -57,43 +69,47 @@ fn decode_int(d: &[u8], di: &mut usize, half: &mut usize) -> Result<u32, Error> 
 pub fn optimal_linear_fixed_point(data: &[f64]) -> f64 {
     match data.len() {
         0 => 0.0,
-        1 => (0xFFFF_FFFFu32 as f64 / data[0]).floor(),
         n => {
-            let mut maxd = data[0].max(data[1]);
+            let mut maxd = data[0];
+            if n > 1 { maxd = maxd.max(data[1]); }
             for i in 2..n {
                 let extrapol = data[i - 1] + (data[i - 1] - data[i - 2]);
                 let diff = data[i] - extrapol;
                 maxd = maxd.max((diff.abs() + 1.0).ceil());
             }
-            (0x7FFF_FFFFu32 as f64 / maxd).floor()
+            if maxd == 0.0 {
+                1.0
+            } else {
+                (i32::MAX as f64 / maxd).floor().min(f64::MAX)
+            }
         }
     }
 }
 
 pub fn encode_linear(data: &[f64], fp: f64) -> Result<Vec<u8>, Error> {
+    validate_encoder(data, fp)?;
     let mut out = Vec::with_capacity(8 + data.len() * 5);
     encode_fixed_point(fp, &mut out);
     if data.is_empty() { return Ok(out); }
     let q = |x: f64| -> Result<i64, Error> {
         let v = x * fp + 0.5;
-        if v > i64::MAX as f64 { return Err(Error::Overflow); }
+        if v >= i64::MAX as f64 { return Err(Error::Overflow); }
         Ok(v as i64)
     };
     let mut ints = [0i64; 3];
     ints[1] = q(data[0])?;
-    for i in 0..4 { out.push(((ints[1] >> (i * 8)) & 0xff) as u8); }
+    out.extend(u32::try_from(ints[1]).map_err(|_| Error::Overflow)?.to_le_bytes());
     if data.len() == 1 { return Ok(out); }
     ints[2] = q(data[1])?;
-    for i in 0..4 { out.push(((ints[2] >> (i * 8)) & 0xff) as u8); }
+    out.extend(u32::try_from(ints[2]).map_err(|_| Error::Overflow)?.to_le_bytes());
     let mut hb = Vec::with_capacity(16);
     for &x in &data[2..] {
         ints[0] = ints[1];
         ints[1] = ints[2];
         ints[2] = q(x)?;
-        let extrapol = ints[1] + (ints[1] - ints[0]);
-        let d = ints[2] - extrapol;
-        if d > i32::MAX as i64 || d < i32::MIN as i64 { return Err(Error::Overflow); }
-        encode_int(d as i32 as u32, &mut hb);
+        let extrapol = 2 * i128::from(ints[1]) - i128::from(ints[0]);
+        let d = i32::try_from(i128::from(ints[2]) - extrapol).map_err(|_| Error::Overflow)?;
+        encode_int(d as u32, &mut hb);
         flush(&mut hb, &mut out);
     }
     if hb.len() == 1 { out.push((hb[0] & 0xf) << 4); }
@@ -104,6 +120,7 @@ pub fn decode_linear(d: &[u8]) -> Result<Vec<f64>, Error> {
     if d.len() == 8 { return Ok(vec![]); }
     if d.len() < 8 { return Err(Error::Corrupt("not enough bytes to read fixed point")); }
     let fp = decode_fixed_point(d);
+    if !valid_fixed_point(fp) { return Err(Error::Corrupt("invalid fixed point")); }
     if d.len() < 12 { return Err(Error::Corrupt("not enough bytes to read first value")); }
     let mut ints = [0i64; 3];
     for i in 0..4 { ints[1] |= (d[8 + i] as i64) << (i * 8); }
@@ -118,8 +135,8 @@ pub fn decode_linear(d: &[u8]) -> Result<Vec<f64>, Error> {
         ints[0] = ints[1];
         ints[1] = ints[2];
         let diff = decode_int(d, &mut di, &mut half)? as i32 as i64;
-        let extrapol = ints[1] + (ints[1] - ints[0]);
-        let y = extrapol + diff;
+        let y = i64::try_from(2 * i128::from(ints[1]) - i128::from(ints[0]) + i128::from(diff))
+            .map_err(|_| Error::Corrupt("linear prediction overflow"))?;
         out.push(y as f64 / fp);
         ints[2] = y;
     }
@@ -130,6 +147,7 @@ pub fn encode_pic(data: &[f64]) -> Result<Vec<u8>, Error> {
     let mut out = Vec::with_capacity(data.len() * 3);
     let mut hb = Vec::with_capacity(16);
     for &x in data {
+        if !x.is_finite() || x < -0.5 { return Err(Error::InvalidInput("PIC data must be finite and round to nonnegative counts")); }
         if x + 0.5 > i32::MAX as f64 { return Err(Error::Overflow); }
         encode_int((x + 0.5) as u32, &mut hb);
         flush(&mut hb, &mut out);
@@ -156,6 +174,7 @@ pub fn optimal_slof_fixed_point(data: &[f64]) -> f64 {
 }
 
 pub fn encode_slof(data: &[f64], fp: f64) -> Result<Vec<u8>, Error> {
+    validate_encoder(data, fp)?;
     let mut out = Vec::with_capacity(8 + 2 * data.len());
     encode_fixed_point(fp, &mut out);
     for &x in data {
@@ -170,7 +189,10 @@ pub fn encode_slof(data: &[f64], fp: f64) -> Result<Vec<u8>, Error> {
 
 pub fn decode_slof(d: &[u8]) -> Result<Vec<f64>, Error> {
     if d.len() < 8 { return Err(Error::Corrupt("not enough bytes to read fixed point")); }
+    if d.len() == 8 { return Ok(vec![]); }
+    if (d.len() - 8) % 2 != 0 { return Err(Error::Corrupt("incomplete SLOF value")); }
     let fp = decode_fixed_point(d);
+    if !valid_fixed_point(fp) { return Err(Error::Corrupt("invalid fixed point")); }
     let mut out = Vec::with_capacity((d.len() - 8) / 2);
     let mut i = 8;
     while i + 1 < d.len() {

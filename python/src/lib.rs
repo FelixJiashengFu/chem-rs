@@ -1,4 +1,6 @@
 //! `chem_rs._core` — PyO3 extension exposing every `cr-*` crate as a submodule.
+use numpy::PyReadonlyArray2;
+use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 
 mod selfies;
@@ -19,6 +21,14 @@ mod xyz2graph;
 mod jarvis;
 mod pymbar;
 mod msp;
+
+fn xyz_rows(input: &PyReadonlyArray2<f64>) -> PyResult<Vec<[f64; 3]>> {
+    let array = input.as_array();
+    if array.ncols() != 3 {
+        return Err(PyValueError::new_err("expected an array with shape (n, 3)"));
+    }
+    Ok(array.rows().into_iter().map(|row| [row[0], row[1], row[2]]).collect())
+}
 
 #[pymodule]
 fn _core(m: &Bound<'_, PyModule>) -> PyResult<()> {

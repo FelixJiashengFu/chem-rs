@@ -1,0 +1,103 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  rust:
+    name: Rust workspace (minimum toolchain)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Test locked workspace on Rust 1.85
+        run: |
+          rustup toolchain install 1.85.0 --profile minimal
+          cargo +1.85.0 test --workspace --locked
+
+  wheel:
+    name: Source and wheel smoke test (CPython 3.10)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+      - name: Build a wheel from the source archive
+        run: |
+          python -m pip install 'maturin>=1.9,<2'
+          maturin sdist --out "$RUNNER_TEMP/sdist"
+          python -m pip wheel --no-deps --wheel-dir "$RUNNER_TEMP/wheels" "$RUNNER_TEMP"/sdist/*.tar.gz
+      - name: Install the wheel and check its standalone API
+        run: |
+          python -m pip install pytest "$RUNNER_TEMP"/wheels/*.whl
+          python -c 'import chem_rs; print(chem_rs.__version__)'
+          python -m pytest tests/test_numpress.py tests/test_kernel_validation.py tests/test_msp.py -ra
+      - name: Check the legacy pymzML reader
+        run: |
+          python -m pip install pymzml==2.6.1
+          python -m pytest tests/test_numpress.py -ra
+
+  parity:
+    name: Python upstream parity
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [parity, xyz2graph]
+    env:
+      # Avoid oversubscribing scientific libraries on small CI runners.
+      OPENBLAS_NUM_THREADS: '1'
+      OMP_NUM_THREADS: '1'
+      RAYON_NUM_THREADS: '2'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Install the source tree and upstream references
+        run: |
+          python -m pip install pytest -r tests/requirements-${{ matrix.suite }}.txt .
+          python -m pip check
+      - name: Compare with upstream libraries
+        if: matrix.suite == 'parity'
+        run: python -m pytest tests --ignore=tests/test_xyz2graph.py -ra
+      - name: Compare bond detection with xyz2graph
+        if: matrix.suite == 'xyz2graph'
+        run: python -m pytest tests/test_xyz2graph.py -ra
+
+  copyleft:
+    name: Independent copyleft workspaces
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - source: copyleft
+            extras: ase,propka
+            reference: ase==3.30.0 propka==3.5.1 posebusters==0.6.5
+          - source: copyleft/gpl
+            extras: rampy
+            reference: rampy==0.6.4
+    env:
+      OPENBLAS_NUM_THREADS: '1'
+      OMP_NUM_THREADS: '1'
+      RAYON_NUM_THREADS: '2'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Test the independent Rust workspace
+        run: cargo test --workspace --locked --manifest-path "${{ matrix.source }}/Cargo.toml"
+      - name: Build the Python package and run parity tests
+        run: |
+          python -m pip install pytest ${{ matrix.reference }} "./${{ matrix.source }}[${{ matrix.extras }}]"
+          python -m pytest "${{ matrix.source }}/tests" -ra

@@ -240,6 +240,27 @@ def test_eval_matches_reference(rng):
         assert math.isclose(b[f"top{k}"]["ned"], ref_ned[k], abs_tol=1e-12)
 
 
+@pytest.mark.parametrize("score,args,field", [
+    (msp.eval_pp, ([["NaCl"]], []), "pp_beams"),
+    (msp.eval_sop, ([["mixing"]], [[], []]), "sop_beams"),
+    (msp.eval_msp, ([["NaCl"]], [], [["NaCl"]], [[]]), "gt_operations"),
+    (msp.eval_msp, ([["NaCl"]], [["mixing"]], [], [[]]), "pp_top1"),
+    (msp.eval_msp, ([["NaCl"]], [["mixing"]], [["NaCl"]], []), "msp_beams"),
+    (msp.eval_msp_relaxed, ([], [["NaCl"]], [["mixing"]], [["NaCl"]], [[]]), "targets"),
+])
+def test_evaluation_rejects_misaligned_rows(score, args, field):
+    with pytest.raises(ValueError, match=rf"{field} must contain one entry per reference record"):
+        score(*args)
+
+
+def test_evaluate_reuses_generator_records_and_cutoffs_across_stages():
+    records = iter([{"precursors": ["NaCl"], "synthesis_operation": ["mixing"]}])
+    scores = msp.evaluate(records, pp=[[]], sop=[[]], ks=iter([1, 3]))
+    for stage in ("pp", "sop"):
+        assert scores[stage]["n"] == 1
+        assert scores[stage]["top1"]["exact"] == scores[stage]["top3"]["exact"] == 0.0
+
+
 # ---------------------------------------------------------------- chemistry
 
 def test_coverage_and_mass_balance():
@@ -284,6 +305,11 @@ def test_split_and_audit():
     a = msp.audit_split(tr, te)
     assert a["same_chemical_system"] == 0
     assert a["nearest_l1"].shape == (len(te),) and (a["nearest_index"] >= 0).all()
+
+
+def test_split_records_accepts_a_single_pass_iterator():
+    records = _toy_records()
+    assert msp.split_records(iter(records)) == msp.split_records(records)
 
 
 # ---------------------------------------------------------------- baseline and rerank

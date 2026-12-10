@@ -3,9 +3,11 @@
 **Rust acceleration for spectroscopy and mass spectrometry: matchms, nmrsim, Pyteomics, chemotools, impedance.py, MS-Numpress/pymzML.**<br>
 **为谱学与质谱提供加速：matchms、nmrsim、Pyteomics、chemotools、impedance.py、MS-Numpress/pymzML。**
 
-A themed front door to [chem-rs](../../README.md): it installs `chem-rs` and exposes its spectra modules under
-one name. The modules are the same objects as in `chem_rs`, so results, tests and benchmarks are those in the main README.<br>
-这是 chem-rs 的主题入口：安装 `chem-rs`，并以一个名字提供其中相关的模块；模块与 `chem_rs` 中完全相同，结果、测试与基准见主 README。
+This package depends on [chem-rs](https://github.com/FelixJiashengFu/chem-rs)
+and exposes the same wrapper modules. The speedups below are historical
+measurements for specific workloads. [Benchmark results](https://github.com/FelixJiashengFu/chem-rs/blob/main/bench/RESULTS.md)
+
+本软件包依赖 chem-rs，提供同一组封装模块。下表倍数来自特定用例的历史测量。
 
 | Module 模块 | Same as 等同于 | What it does | 功能 |
 |---|---|---|---|
@@ -17,11 +19,35 @@ one name. The modules are the same objects as in `chem_rs`, so results, tests an
 | `spectra_rs.numpress` | `chem_rs.numpress` | MS-Numpress linear / pic / slof codec with the `pynumpress` API, 169× | MS-Numpress linear/pic/slof 编解码，接口同 `pynumpress`，169× |
 | `spectra_rs.pymzml` | `chem_rs.pymzml` | plugs the numpress codec into pymzML, so compressed mzML files read without Cython | 把 numpress 编解码接入 pymzML，无需 Cython 即可读取压缩的 mzML |
 
-```python
-import spectra_rs
-spectra_rs.install_all()        # patch every installed upstream library listed above / 为已安装的上游库全部启用加速
-from spectra_rs import matchms  # or use one module directly / 或单独使用某个模块
+Install from the chem-rs repository root. Choose the upstream libraries you need.
+
+从 chem-rs 仓库根目录安装，按需选择上游库。
+
+```sh
+python -m pip install . ./packages/spectra-rs
+python -m pip install matchms nmrsim pyteomics chemotools impedance pymzml
 ```
+
+```python
+from spectra_rs import matchms  # direct use / 直接使用
+
+import spectra_rs
+
+patched = spectra_rs.install_all()
+try:
+    print(patched)  # names patched in this process / 当前进程中启用补丁的模块
+finally:
+    spectra_rs.uninstall_all()
+```
+
+Group installation skips missing upstreams and reports errors from installed but broken dependencies.
+Install the patches before importing the upstream symbols you want to accelerate. Previously imported
+references can still point to their originals. Use one patch control per shim throughout a process.
+The per-module and group calls modify the same upstream attributes. Use Matchms and Numpress through direct imports. / Matchms 和 Numpress 通过直接导入使用。
+
+批量安装会跳过尚未安装的上游库。已安装库如果存在导入错误，调用会报错。
+请先启用补丁，再导入要加速的上游符号。此前导入的引用可能仍然指向原实现。
+同一进程中，同一个模块请选择一种补丁管理方式。模块级和批量控制修改的是同一组上游引用。
 
 Maintained by **Fe ([@FelixJiashengFu](https://github.com/FelixJiashengFu))**. Licence: MIT OR Apache-2.0 (ported code keeps its
 upstream licence, see the chem-rs THIRD_PARTY_NOTICES).

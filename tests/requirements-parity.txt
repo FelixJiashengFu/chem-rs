@@ -1,0 +1,26 @@
+# Direct upstream references for the comparative suite on CPython 3.13.
+# xyz2graph resolves separately: it caps NetworkX below matchms's minimum.
+alchemlyb==2.5.0
+chemformula==1.5.1
+chemlib==2.2.4
+chemotools==0.5.0
+impedance==1.7.1
+jarvis-tools==2026.6.12
+matchms==1.0.0
+matminer==0.10.1
+mendeleev==1.4.0
+molmass==2026.11.1
+morfeus-ml==0.8.0
+networkx==3.6.1
+nmrsim==0.7.1
+periodictable==2.1.0
+pint==0.24.4
+prolif==2.2.3
+pymatgen==2026.10.24
+pymbar==4.0.3
+pymzml==2.7.2
+pysmiles==2.1.1
+pyteomics==5.0.2
+pyvalem==3.1.0
+rdkit==2026.9.3
+selfies==2.2.0

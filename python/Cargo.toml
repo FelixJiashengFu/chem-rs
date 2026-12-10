@@ -3,7 +3,8 @@ name = "chem-rs-py"
 version.workspace = true
 authors.workspace = true
 edition.workspace = true
-license = "MIT AND Apache-2.0 AND BSD-3-Clause"
+rust-version.workspace = true
+license = "MIT AND Apache-2.0 AND BSD-3-Clause AND ISC AND PSF-2.0"
 publish = false
 
 [lib]

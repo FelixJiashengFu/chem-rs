@@ -1,4 +1,5 @@
 use numpy::{IntoPyArray, PyArray1, PyReadonlyArray1};
+use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 
 /// g, or None where upstream raises ParameterError (zero covariance).
@@ -6,6 +7,9 @@ use pyo3::prelude::*;
 fn statistical_inefficiency(py: Python<'_>, a: PyReadonlyArray1<f64>, b: PyReadonlyArray1<f64>, fast: bool, mintime: f64)
                             -> PyResult<Option<(f64, bool)>> {
     let (a, b) = (a.as_slice()?.to_vec(), b.as_slice()?.to_vec());
+    if a.len() != b.len() {
+        return Err(PyValueError::new_err("time series must have the same length"));
+    }
     Ok(py.detach(|| cr_pymbar::statistical_inefficiency(&a, &b, fast, mintime)).ok())
 }
 

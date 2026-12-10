@@ -2,10 +2,9 @@
 
 ``EMT`` is a drop-in for ``ase.calculators.emt.EMT``: same parameters, same
 properties (energy, energies, forces, stress), same results to round-off.
-NumPy's vectorised ``exp``/``log`` and ASE's summation order are not
-reproduced bit for bit; values agree to about 1e-13 relative.
-Cells the Rust neighbour search does not handle (a periodic direction with a
-degenerate cell) fall back to ASE.
+NumPy's vectorised ``exp``/``log`` and ASE's summation order can introduce
+small rounding differences. The parity tests use an absolute force tolerance
+of 1e-11 eV/Å. Periodic systems with a degenerate cell fall back to ASE.
 """
 import numpy as np
 from ase.calculators import emt as _emt
@@ -22,7 +21,9 @@ _KEYS = ("E0", "s0", "V0", "eta2", "kappa", "lambda", "inv12gamma1", "neghalfv0o
 class EMT(_Up):
     __doc__ = _Up.__doc__
 
-    def calculate(self, atoms=None, properties=['energy'], system_changes=all_changes):  # noqa: B006
+    def calculate(self, atoms=None, properties=None, system_changes=all_changes):
+        if properties is None:
+            properties = ["energy"]
         Calculator.calculate(self, atoms, properties, system_changes)
         if "numbers" in system_changes:
             self.initialize(self.atoms)
@@ -53,8 +54,6 @@ class EMT(_Up):
 
 def install():
     _emt.EMT = EMT
-    import ase.calculators.emt
-    ase.calculators.emt.EMT = EMT
 
 
 def uninstall():

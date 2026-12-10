@@ -67,8 +67,14 @@ fn jacobi(mut a: Mat) -> (Vec<f64>, Mat) {
 fn bit(s: usize, i: usize, n: usize) -> usize { (s >> (n - 1 - i)) & 1 }
 
 /// (frequencies, intensities) before normalisation.
-pub fn peaklist(v: &[f64], j: &[Vec<f64>], cutoff: f64) -> Vec<(f64, f64)> {
+pub fn peaklist(v: &[f64], j: &[Vec<f64>], cutoff: f64) -> Result<Vec<(f64, f64)>, &'static str> {
     let n = v.len();
+    if !(1..=16).contains(&n) || j.len() != n || j.iter().any(|row| row.len() != n) {
+        return Err("each system needs n frequencies and an n x n coupling matrix (1 <= n <= 16)");
+    }
+    if v.iter().chain(j.iter().flatten()).any(|value| !value.is_finite()) {
+        return Err("frequencies and coupling constants must be finite");
+    }
     let dim = 1usize << n;
     // sector index of each state and position inside it
     let mut sectors: Vec<Vec<usize>> = vec![vec![]; n + 1];
@@ -99,13 +105,28 @@ pub fn peaklist(v: &[f64], j: &[Vec<f64>], cutoff: f64) -> Vec<(f64, f64)> {
                 }
             }
         }
-        let (ev, vv) = jacobi(h);
+        if h.a.iter().any(|e| !e.is_finite()) {
+            return Err("spin Hamiltonian exceeded floating-point range");
+        }
+        // Keep the squared norms in the Jacobi stopping rule in range.
+        let max_entry = h.a.iter().map(|e| e.abs()).fold(0.0, f64::max);
+        let scale = if max_entry > 0.0 && !(1e-100..=1e100).contains(&max_entry) {
+            for e in &mut h.a { *e /= max_entry; }
+            max_entry
+        } else {
+            1.0
+        };
+        let (mut ev, vv) = jacobi(h);
+        for e in &mut ev { *e *= scale; }
+        if ev.iter().any(|e| !e.is_finite()) {
+            return Err("spin Hamiltonian exceeded floating-point range");
+        }
         for (c, &e) in ev.iter().enumerate() { evals.push((e, k, c)); }
         vecs.push(vv);
     }
     // global ascending energy order (as numpy eigh)
     let mut order: Vec<usize> = (0..evals.len()).collect();
-    order.sort_by(|&a, &b| evals[a].0.partial_cmp(&evals[b].0).unwrap());
+    order.sort_by(|&a, &b| evals[a].0.partial_cmp(&evals[b].0).expect("finite eigenvalues"));
     // transition amplitudes between sector k and k+1: A = V_k^T T V_{k+1}
     // amp[k][ca * nb + cb] = sum_{s in k, u in k+1, u = s + one beta} V_k[s, ca] V_{k+1}[u, cb]
     let mut amp: Vec<(usize, Vec<f64>)> = vec![];
@@ -133,8 +154,14 @@ pub fn peaklist(v: &[f64], j: &[Vec<f64>], cutoff: f64) -> Vec<(f64, f64)> {
             let (eb, kb, cb) = evals[ib];
             let i = if kb == ka + 1 { amp[ka].1[ca * amp[ka].0 + cb] } else if ka == kb + 1 { amp[kb].1[cb * amp[kb].0 + ca] } else { 0.0 };
             let inten = i * i;
-            if inten >= cutoff { out.push(((ea - eb).abs(), inten)); }
+            if inten >= cutoff {
+                let frequency = (ea - eb).abs();
+                if !frequency.is_finite() {
+                    return Err("transition frequency exceeded floating-point range");
+                }
+                out.push((frequency, inten));
+            }
         }
     }
-    out
+    Ok(out)
 }

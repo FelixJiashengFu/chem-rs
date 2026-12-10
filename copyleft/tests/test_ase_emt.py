@@ -98,6 +98,18 @@ def test_md_steps_and_number_changes():
         np.testing.assert_allclose(a.get_forces(), b.get_forces(), atol=1e-11, rtol=0)
 
 
+def test_sparse_nonperiodic_geometry_uses_small_grid():
+    atoms = Atoms("Cu3", positions=[[0, 0, 0], [2.5, 0, 0], [1e6, 1e6, 1e6]])
+    same(props(Rs, atoms), props(Up, atoms))
+
+
+def test_calculate_accepts_none_for_properties():
+    atoms = bulk("Cu")
+    calc = Rs()
+    calc.calculate(atoms, properties=None)
+    assert "energy" in calc.results
+
+
 def test_unsupported_element_and_install():
     bad = Atoms("Fe2", positions=[[0, 0, 0], [2.4, 0, 0]])
     msgs = []

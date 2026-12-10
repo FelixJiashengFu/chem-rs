@@ -47,7 +47,10 @@ pub fn score(s1: &Peaks, s2: &Peaks, p: &Params, shifts: &[f64]) -> (f64, i64) {
     if pairs.is_empty() { return (0.0, 0); }
     // np.argsort(score, kind="mergesort")[::-1]: stable ascending, reversed
     let mut idx: Vec<usize> = (0..pairs.len()).collect();
-    idx.sort_by(|&a, &b| pairs[a].2.partial_cmp(&pairs[b].2).unwrap_or(std::cmp::Ordering::Equal));
+    idx.sort_by(|&a, &b| {
+        let (x, y) = (pairs[a].2, pairs[b].2);
+        x.partial_cmp(&y).unwrap_or_else(|| x.is_nan().cmp(&y.is_nan()))
+    });
     idx.reverse();
     let mut used1 = vec![false; s1.mz.len()];
     let mut used2 = vec![false; s2.mz.len()];

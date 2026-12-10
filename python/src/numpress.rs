@@ -5,6 +5,7 @@ use cr_numpress as np_;
 
 fn err(e: np_::Error) -> PyErr {
     match e { np_::Error::Overflow => PyOverflowError::new_err("value does not fit the MS-Numpress encoding"),
+              np_::Error::InvalidInput(m) => PyValueError::new_err(m),
               np_::Error::Corrupt(m) => PyValueError::new_err(format!("Corrupt input data: {m}")) }
 }
 

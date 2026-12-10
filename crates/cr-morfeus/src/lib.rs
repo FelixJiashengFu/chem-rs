@@ -73,6 +73,7 @@ pub fn sasa_full(coords: &[[f64; 3]], radii: &[f64], units: &[&[[f64; 3]]]) -> V
 /// in each axis, `meshgrid` (xy indexing) order, kept where the row norm is
 /// `<= r`, then shifted by `center`.
 pub fn projection_grid(r: f64, n: usize, center: [f64; 3]) -> Vec<[f64; 3]> {
+    if n == 0 { return vec![]; }
     let lin: Vec<f64> = if n == 1 { vec![-r] } else {
         let step = (r - (-r)) / (n - 1) as f64;
         let mut v: Vec<f64> = (0..n).map(|i| if step == 0.0 { (i as f64 / (n - 1) as f64) * (r - (-r)) + (-r) } else { i as f64 * step + (-r) }).collect();

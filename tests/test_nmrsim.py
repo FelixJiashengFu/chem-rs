@@ -79,3 +79,11 @@ def test_batch():
     systems = [system(rng, int(rng.integers(2, 7))) for _ in range(30)]
     for (v, J), pl in zip(systems, rn.qm_spinsystem_batch(systems)):
         same(pl, up(v, J, sparse=False))
+
+
+def test_upstream_calling_conventions():
+    v, J = system(np.random.default_rng(3), 3)
+    expected = up(freqs=v, couplings=J, normalize=False, sparse=False)
+    same(rn.qm_spinsystem(v, J, False, sparse=False), expected)
+    same(rn.qm_spinsystem(freqs=v, couplings=J, normalize=False, sparse=False), expected)
+    same(rn.qm_spinsystem(v=v, J=J, normalize=False, sparse=False), expected)

@@ -27,6 +27,7 @@ from ._core import nmrsim as _rs
 __all__ = ["qm_spinsystem", "qm_spinsystem_batch", "install", "uninstall"]
 
 _upstream = _qm.qm_spinsystem
+_MISSING = object()
 
 
 def _args(v, J):
@@ -37,17 +38,27 @@ def _args(v, J):
     return v, J.tolist()
 
 
-def qm_spinsystem(v, J, *args, cache=None, sparse=None, normalize=True, cutoff=0.001, **kwargs):
+def qm_spinsystem(v=_MISSING, J=_MISSING, normalize=True, *args, cache=None, sparse=None, cutoff=0.001, **kwargs):
     """Drop-in for ``nmrsim.qm.qm_spinsystem`` (returns the same kind of object:
     a list of (frequency, intensity) when normalised, else an array)."""
+    if "freqs" in kwargs:
+        if v is not _MISSING:
+            raise TypeError("qm_spinsystem got multiple values for frequencies")
+        v = kwargs.pop("freqs")
+    if "couplings" in kwargs:
+        if J is not _MISSING:
+            raise TypeError("qm_spinsystem got multiple values for couplings")
+        J = kwargs.pop("couplings")
+    if v is _MISSING or J is _MISSING:
+        raise TypeError("qm_spinsystem requires frequencies and couplings")
     a = _args(v, J) if not args and not kwargs else None
     if a is None:
-        kw = dict(kwargs, normalize=normalize, cutoff=cutoff)
+        kw = dict(kwargs, cutoff=cutoff)
         if cache is not None:
             kw["cache"] = cache
         if sparse is not None:
             kw["sparse"] = sparse
-        return _upstream(v, J, *args, **kw)
+        return _upstream(v, J, normalize, *args, **kw)
     pl = _rs.peaklist(a[0], a[1], float(cutoff))
     arr = np.array(pl, dtype=float).reshape(-1, 2)
     if normalize:

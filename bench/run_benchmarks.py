@@ -1,48 +1,60 @@
 """Benchmarks: upstream library vs chem-rs on the same inputs.
 
-Each case is timed as the minimum over 3 interleaved rounds. Writes
-bench/RESULTS.md. Run from the repo root: python bench/run_benchmarks.py
+Run from the repo root with ``python bench/run_benchmarks.py``. The results
+are printed to stdout, or saved as well when ``--output`` is supplied.
 """
+import argparse
+from importlib.metadata import version
 import os
+from pathlib import Path
+import platform
 import random
 import sys
 import time
 
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("--rounds", type=int, default=3, help="Measurements per implementation (default: 3).")
+parser.add_argument("--output", type=Path, help="Optional Markdown report path.")
+args = parser.parse_args()
+if args.rounds < 1:
+    parser.error("--rounds must be positive")
+
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "tests"))
 from conftest import rdkit_corpus  # noqa: E402
-
-
-def tmin(f, rounds=3):
-    best = float("inf")
-    for _ in range(rounds):
-        t = time.perf_counter()
-        f()
-        best = min(best, time.perf_counter() - t)
-    return best
 
 
 def fmt(t):
     return f"{t:.2f} s" if t >= 1 else f"{t * 1e3:.3g} ms" if t >= 1e-3 else f"{t * 1e6:.3g} µs"
 
 
-def safe(f):
-    def g(xs):
-        for x in xs:
-            try:
-                f(x)
-            except Exception:
-                pass
-    return g
+def accepted_by_upstream(func, inputs):
+    accepted = []
+    for item in inputs:
+        try:
+            func(item)
+        except ValueError:
+            continue
+        accepted.append(item)
+    if not accepted:
+        raise ValueError(f"{func!r} accepted no benchmark inputs")
+    return accepted
 
 
 rows = []
 
 
 def case(lib, what, size, up, rs, batch=None):
-    tu, tr = tmin(up), tmin(rs)
-    tb = tmin(batch) if batch else None
-    rows.append((lib, what, size, tu, tr, tb))
-    print(rows[-1], flush=True)
+    implementations = (up, rs) if batch is None else (up, rs, batch)
+    best = [float("inf")] * len(implementations)
+    print(f"Timing {lib}: {what} ({size})", file=sys.stderr, flush=True)
+    for round_index in range(args.rounds):
+        for position in range(len(implementations)):
+            index = (round_index + position) % len(implementations)
+            start = time.perf_counter()
+            implementations[index]()
+            best[index] = min(best[index], time.perf_counter() - start)
+    tu, tr, *batch_time = best
+    rows.append((lib, what, size, tu, tr, batch_time[0] if batch_time else None))
 
 
 corpus = rdkit_corpus(n_random=0)
@@ -56,12 +68,14 @@ enc = []
 for s in smi:
     try:
         enc.append((s, sf.encoder(s)))
-    except Exception:
-        pass
+    except sf.EncoderError:
+        continue
 S, E = [a for a, _ in enc][:1000], [b for _, b in enc][:1000]
-case("selfies", "encoder", "1,000 SMILES", lambda: [sf.encoder(s) for s in S], lambda: [rsf.encoder(s) for s in S],
+if not S:
+    raise ValueError("SELFIES accepted no benchmark SMILES")
+case("selfies", "encoder", f"{len(S):,} SMILES", lambda: [sf.encoder(s) for s in S], lambda: [rsf.encoder(s) for s in S],
      lambda: rsf.encoder_batch(S))
-case("selfies", "decoder", "1,000 SELFIES", lambda: [sf.decoder(s) for s in E], lambda: [rsf.decoder(s) for s in E],
+case("selfies", "decoder", f"{len(E):,} SELFIES", lambda: [sf.decoder(s) for s in E], lambda: [rsf.decoder(s) for s in E],
      lambda: rsf.decoder_batch(E))
 
 # formulas for the formula libraries
@@ -121,12 +135,12 @@ case("Pint", "scalar kJ/mol → kcal/mol", "10,000 values", lambda: [u.Quantity(
 
 import pysmiles  # noqa: E402
 from chem_rs import pysmiles as rps  # noqa: E402
-P = smi[:500]
-case("PySMILES", "read_smiles", "500 SMILES", lambda: safe(pysmiles.read_smiles)(P), lambda: safe(rps.read_smiles)(P))
+P = accepted_by_upstream(pysmiles.read_smiles, smi[:500])
+case("PySMILES", "read_smiles", f"{len(P):,} SMILES", lambda: [pysmiles.read_smiles(s) for s in P],
+     lambda: [rps.read_smiles(s) for s in P])
 
 # ---------------------------------------------------------------- batch 2
 import numpy as np  # noqa: E402
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "tests"))
 
 import matchms.similarity as mms  # noqa: E402
 from chem_rs import matchms as rmm  # noqa: E402
@@ -148,7 +162,7 @@ for nsp in (6, 8):
     J = (J + J.T) / 2
     np.fill_diagonal(J, 0)
     case("nmrsim", "qm_spinsystem (dense)", f"{nsp} spins", lambda: nmr_up(v, J, sparse=False),
-         lambda: rnmr.qm_spinsystem(v, J))
+         lambda: rnmr.qm_spinsystem(v, J, sparse=False))
 
 from pyteomics import achrom, electrochem, parser as pparser  # noqa: E402
 from pyteomics.mass import mass as pmass  # noqa: E402
@@ -223,33 +237,26 @@ case("MORFEUS", "BuriedVolume(..., 1)", f"{len(CPX)} ligands + Pd", lambda: [_mf
      lambda: [rmf.BuriedVolume(e, c, 1) for e, c in CPX])
 
 
-def _cone_ok(cls):
-    out = []
-    for e, c in CPX:
-        try:
-            out.append(cls(e, c, 1, method="internal").cone_angle)
-        except ValueError:
-            out.append(None)
-    return out
+def _cone(cls, item):
+    return cls(*item, 1, method="internal").cone_angle
 
 
-case("MORFEUS", "ConeAngle(..., method='internal')", f"{len(CPX)} ligands + Pd", lambda: _cone_ok(_mf.ConeAngle),
-     lambda: _cone_ok(rmf.ConeAngle))
+_cone_inputs = accepted_by_upstream(lambda item: _cone(_mf.ConeAngle, item), CPX)
+case("MORFEUS", "ConeAngle(..., method='internal')", f"{len(_cone_inputs)} ligands + Pd",
+     lambda: [_cone(_mf.ConeAngle, item) for item in _cone_inputs],
+     lambda: [_cone(rmf.ConeAngle, item) for item in _cone_inputs])
 case("MORFEUS", "ConeAngle, P(tBu)3", "1 ligand", lambda: _mf.ConeAngle(*CPX[2], 1, method="internal"),
      lambda: rmf.ConeAngle(*CPX[2], 1, method="internal"))
 
 
-def _solid(cls):
-    out = []
-    for e, c in CPX:
-        try:
-            out.append(cls(e, c, 1).solid_angle)
-        except ValueError:
-            out.append(None)
-    return out
+def _solid(cls, item):
+    return cls(*item, 1).solid_angle
 
 
-case("MORFEUS", "SolidAngle(..., 1)", f"{len(CPX)} ligands + Pd", lambda: _solid(_mf.SolidAngle), lambda: _solid(rmf.SolidAngle))
+_solid_inputs = accepted_by_upstream(lambda item: _solid(_mf.SolidAngle, item), CPX)
+case("MORFEUS", "SolidAngle(..., 1)", f"{len(_solid_inputs)} ligands + Pd",
+     lambda: [_solid(_mf.SolidAngle, item) for item in _solid_inputs],
+     lambda: [_solid(rmf.SolidAngle, item) for item in _solid_inputs])
 
 
 import warnings as _w  # noqa: E402
@@ -287,13 +294,14 @@ for _cell, _lab in ((nacl, "8 atoms"), (nacl * (2, 2, 1), "32 atoms")):
 
 import logging as _lg  # noqa: E402
 _lg.getLogger("pymbar").setLevel(_lg.ERROR)
+from pymbar import timeseries as _ts  # noqa: E402
 from chem_rs import pymbar as rpmb  # noqa: E402
 _x20k = np.random.default_rng(0).standard_normal(20000)
 _walk = np.cumsum(np.random.default_rng(0).standard_normal(100000))
-case("pymbar", "timeseries.detect_equilibration", "20,000 samples", lambda: rpmb._up["detect_equilibration"](_x20k),
+case("pymbar", "timeseries.detect_equilibration", "20,000 samples", lambda: _ts.detect_equilibration(_x20k),
      lambda: rpmb.detect_equilibration(_x20k))
 case("pymbar", "timeseries.subsample_correlated_data", "100,000-step random walk",
-     lambda: rpmb._up["subsample_correlated_data"](_walk), lambda: rpmb.subsample_correlated_data(_walk))
+     lambda: _ts.subsample_correlated_data(_walk), lambda: rpmb.subsample_correlated_data(_walk))
 import MDAnalysis as _mda  # noqa: E402
 import prolif as _plf  # noqa: E402
 from chem_rs import prolif as rplf  # noqa: E402
@@ -314,15 +322,28 @@ def _plf_rs():
         rplf.uninstall()
 
 
-case("ProLIF", "Fingerprint().run (default interactions)", "20 frames, 867 protein atoms", _plf_run, _plf_rs)
+case("ProLIF", "Fingerprint().run (default interactions)", f"20 frames, {_prot.n_atoms:,} protein atoms", _plf_run, _plf_rs)
 
-ncpu = os.cpu_count()
+ncpu = len(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity") else os.cpu_count()
+thread_settings = ("RAYON_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS", "OMP_NUM_THREADS", "BLIS_NUM_THREADS")
+threads = ", ".join(f"{key}={os.environ.get(key, '<unset>')}" for key in thread_settings)
+distributions = (
+    "chem-rs", "numpy", "scipy", "rdkit", "selfies", "molmass", "periodictable", "chemformula",
+    "pyvalem", "chemlib", "mendeleev", "pint", "networkx", "pysmiles", "matchms", "nmrsim", "pyteomics",
+    "chemotools", "impedance", "pymzml", "morfeus-ml", "pymatgen", "matminer", "jarvis-tools", "pymbar",
+    "MDAnalysis", "prolif",
+)
+versions = ", ".join(f"{name} {version(name)}" for name in distributions)
 out = ["# chem-rs benchmark results", "",
-       f"Python {sys.version.split()[0]}, {ncpu} cores. Minimum of 3 rounds. Generated by `bench/run_benchmarks.py`.", "",
-       "| Library | Case | Size | Upstream | chem-rs (drop-in) | chem-rs batch (all cores) | Speed-up | Speed-up, batch |",
+       f"{platform.system()} {platform.machine()}, Python {platform.python_version()}, {ncpu} available logical CPUs.",
+       f"Minimum of {args.rounds} measurement(s) per implementation, with rotating order within each case.", "",
+       f"Thread settings: {threads}.", "", f"Packages: {versions}.", "",
+       "| Library | Case | Size | Upstream | chem-rs | chem-rs batch | Upstream / chem-rs | Upstream / batch |",
        "|---|---|---|---:|---:|---:|---:|---:|"]
 for lib, what, size, tu, tr, tb in rows:
     out.append(f"| {lib} | {what} | {size} | {fmt(tu)} | {fmt(tr)} | {fmt(tb) if tb else '–'} | "
-               f"{tu / tr:,.0f}× | {f'{tu / tb:,.0f}×' if tb else '–'} |")
-open(os.path.join(os.path.dirname(__file__), "RESULTS.md"), "w").write("\n".join(out) + "\n")
-print("\n".join(out))
+               f"{tu / tr:,.3g}× | {f'{tu / tb:,.3g}×' if tb else '–'} |")
+report = "\n".join(out) + "\n"
+if args.output is not None:
+    args.output.write_text(report, encoding="utf-8")
+print(report, end="")

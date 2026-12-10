@@ -1,9 +1,9 @@
-"""PROPKA's two quadratic loops, with identical results.
+"""Rust kernels for PROPKA's desolvation and backbone determinant search.
 
 * ``radial_volume_desolvation``: PROPKA walks every heavy atom of the protein
   for every titratable group (and rebuilds the heavy-atom list each time).
-  Here the atom arrays are built once per conformation and the loop runs in
-  Rust with PROPKA's own distance formula and summation order.
+  Atom arrays are built once per conformation calculation and the loop
+  runs in Rust with PROPKA's distance formula and summation order.
 * ``set_backbone_determinants``: PROPKA computes the smallest distance between
   every titratable group and every backbone group. Pairs whose smallest
   distance exceeds every backbone hydrogen-bond cutoff contribute nothing, so
@@ -13,7 +13,8 @@
 ``propka.determinants``, ``propka.conformation_container``).
 """
 import math
-import weakref
+from contextvars import ContextVar
+from functools import wraps
 
 import numpy as np
 import propka.calculations as _calc
@@ -28,15 +29,20 @@ __all__ = ["radial_volume_desolvation", "set_backbone_determinants", "install", 
 
 _up = {"radial_volume_desolvation": _en.radial_volume_desolvation,
        "set_backbone_determinants": _det.set_backbone_determinants}
-_cache = weakref.WeakKeyDictionary()
+_calculate_pka = _cc.ConformationContainer.calculate_pka
+_active_conformation = ContextVar("chem_rs_lgpl_propka_conformation", default=None)
+
+
+@wraps(_calculate_pka)
+def _calculate_pka_with_cache(self, version, options):
+    token = _active_conformation.set((self, {}))
+    try:
+        return _calculate_pka(self, version, options)
+    finally:
+        _active_conformation.reset(token)
 
 
 def _arrays(container, parameters):
-    atoms = container.atoms
-    key = (len(atoms), id(atoms[0]) if atoms else 0, id(atoms[-1]) if atoms else 0, id(parameters.VanDerWaalsVolume))
-    hit = _cache.get(container)
-    if hit is not None and hit[0] == key:
-        return hit[1]
     heavy = container.get_non_hydrogen_atoms()
     chains = {}
     vdw = parameters.VanDerWaalsVolume
@@ -49,17 +55,23 @@ def _arrays(container, parameters):
         dvol = [float(vdw["C4"] if (a.element == "C" and a.name not in ["CA", "C"]) else vdw.get(a.element, 1.0))
                 for a in heavy]
     except (TypeError, ValueError, KeyError, OverflowError):
-        out = None
-    else:
-        out = (xyz, res, chain, dvol, chains)
-    _cache[container] = (key, out)
-    return out
+        return None
+    return xyz, res, chain, dvol, chains
 
 
 def radial_volume_desolvation(parameters, group):
-    assert group.atom.conformation_container is not None
-    arr = _arrays(group.atom.conformation_container, parameters)
     ga = group.atom
+    container = ga.conformation_container
+    assert container is not None
+    active = _active_conformation.get()
+    if active is not None and active[0] is container:
+        cache = active[1]
+        key = id(parameters)
+        if key not in cache:
+            cache[key] = (parameters, _arrays(container, parameters))
+        arr = cache[key][1]
+    else:
+        arr = _arrays(container, parameters)
     if arr is None or not isinstance(ga.res_num, int):
         return _up["radial_volume_desolvation"](parameters, group)
     xyz, res, chain, dvol, chains = arr
@@ -118,11 +130,14 @@ def set_backbone_determinants(titratable_groups, backbone_groups, version):
         candidates = [backbone_groups[k] for k in np.flatnonzero(keep)]
         _up["set_backbone_determinants"]([titratable_group], candidates, version)
 
+
 def install():
     _en.radial_volume_desolvation = _ver.radial_volume_desolvation = radial_volume_desolvation
     _det.set_backbone_determinants = _cc.set_backbone_determinants = set_backbone_determinants
+    _cc.ConformationContainer.calculate_pka = _calculate_pka_with_cache
 
 
 def uninstall():
     _en.radial_volume_desolvation = _ver.radial_volume_desolvation = _up["radial_volume_desolvation"]
     _det.set_backbone_determinants = _cc.set_backbone_determinants = _up["set_backbone_determinants"]
+    _cc.ConformationContainer.calculate_pka = _calculate_pka
