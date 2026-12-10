@@ -45,7 +45,9 @@ def compute_prdf(self, s):
     s.remove_oxidation_states()
     if len(s) == 0:
         return _up["compute_prdf"](self, s)
-    composition = s.composition.fractional_composition.to_reduced_dict
+    fractional = s.composition.fractional_composition
+    as_reduced_dict = getattr(fractional, "as_reduced_dict", None)
+    composition = as_reduced_dict() if as_reduced_dict is not None else fractional.to_reduced_dict
     centers, points, _, dist = s.get_neighbor_list(self.cutoff, sites=s.sites)
 
     def get_symbol(site):
