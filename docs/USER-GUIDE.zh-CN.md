@@ -168,6 +168,24 @@ print(np.round(z[0], 3))
 
 第一组参数给出的阻抗约为 `[10.-1591.549j, 10.-159.155j, 10.-15.915j]` Ω。已有参数可用 `simulate` 评估。需要从数据估计参数时，使用 `circuit_fit`。 [适配模块与 API](../python/chem_rs/impedance.py) · [对照测试](../tests/test_impedance.py)
 
+## 归一化与积分光谱
+
+`chem_rs.spectra` 使用 NumPy，可处理单条光谱或共用同一严格递增横轴的一批光谱，最后一维存放采样点。`normalize_intensity` 默认除以峰高的最大绝对值。若传入横轴 `x` 并指定 `method="area"`，则除以带符号的梯形积分面积。归一化分母为零时会抛出 `ValueError`。
+
+`integrate_intensity` 可以对整条光谱或采样范围内的区间积分，并在区间端点线性插值。`baseline="linear"` 从信号中减去两端点连成的直线，适合做局部背景扣除。积分的单位等于信号单位乘以横轴单位。
+
+```python
+import numpy as np
+from chem_rs import spectra
+
+wavelength_nm = [400, 410, 420]
+signal = [2, 5, 2]
+unit_area = spectra.normalize_intensity(signal, method="area", x=wavelength_nm)
+np.testing.assert_allclose(spectra.integrate_intensity(wavelength_nm, unit_area), 1.0)
+area = spectra.integrate_intensity(wavelength_nm, signal, bounds=(405, 415), baseline="linear")
+np.testing.assert_allclose(area, 7.5)
+```
+
 ## 校正光谱基线
 
 ```bash
@@ -324,6 +342,22 @@ print(f"{far.area:.2f} → {near.area:.2f} square angstroms")
 ```
 
 使用指定的 MORFEUS 版本，间距较远的一组面积约为 241.53 Å²，较近的一组约为 179.16 Å²。对分子结构计算面积时，结果取决于坐标、原子半径、探针和表面采样密度。 [适配模块与 API](../python/chem_rs/morfeus.py) · [对照测试](../tests/test_morfeus.py)
+
+## 换算衍射峰角度和晶面间距
+
+`chem_rs.diffraction` 对实测或模拟峰位应用布拉格定律 `nλ = 2d sin(θ)`。输入 **2θ 的度数**，波长和晶面间距使用相同的长度单位。例如，波长用 Å 时，输出的晶面间距也用 Å。默认衍射级次为 1，NumPy 广播支持一次传入多个波长或峰位。
+
+```python
+import numpy as np
+from chem_rs import diffraction
+
+angles = np.array([30.0, 60.0])
+spacings = diffraction.d_spacing(angles, wavelength=1.54)
+np.testing.assert_allclose(spacings, [2.9750515, 1.54], atol=1e-7)
+np.testing.assert_allclose(diffraction.two_theta(spacings, wavelength=1.54), angles)
+```
+
+换算使用你提供的波长和级次。晶面指数标定和衍射峰强度模拟需要各自的计算。 [国际晶体学联合会：布拉格定律](https://dictionary.iucr.org/Bragg%27s_law)
 
 ## 比较启用补丁前后的衍射图
 

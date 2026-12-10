@@ -91,6 +91,15 @@ The historical catalogue contains **198** projects. The **57 Tier A entries** we
 
 This table describes functions and hot paths. Compatibility is assessed per function, input and dependency version. Some wrappers delegate unsupported inputs to upstream. The tests compare public outputs, exceptions and ordering where relevant, and use case-specific numerical tolerances for floating-point results. The targeted upstream versions are in [the parity requirements](tests/requirements-parity.txt) and [the isolated xyz2graph requirements](tests/requirements-xyz2graph.txt).
 
+### Standalone analysis tools
+
+These tools use NumPy and work directly on measurements or simulation outputs. They need no additional upstream package.
+
+| Module | Operations | Walkthrough |
+| --- | --- | --- |
+| `chem_rs.diffraction` | Convert between 2θ in degrees and crystal plane spacing using Bragg's law. | [Diffraction peak conversion](docs/USER-GUIDE.md#convert-diffraction-peak-angles-and-spacings) |
+| `chem_rs.spectra` | Normalize one spectrum or a batch by peak height or signed area. Integrate a window with optional linear background subtraction. | [Spectral normalization and integration](docs/USER-GUIDE.md#normalize-and-integrate-spectra) |
+
 ### Themed packages
 
 These are Python distributions that depend on the main package and alias the same wrapper modules. Install from the repository root.

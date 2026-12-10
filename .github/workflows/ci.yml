@@ -40,6 +40,7 @@ jobs:
           python -m pip install pytest "$RUNNER_TEMP"/wheels/*.whl
           python -c 'import chem_rs; print(chem_rs.__version__)'
           python -m pytest tests/test_numpress.py tests/test_kernel_validation.py tests/test_msp.py -ra
+          python -m pytest tests/test_diffraction.py tests/test_spectra_tools.py -ra
       - name: Check the legacy pymzML reader
         run: |
           python -m pip install pymzml==2.6.1

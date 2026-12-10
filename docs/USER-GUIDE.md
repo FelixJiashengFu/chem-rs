@@ -168,6 +168,24 @@ print(np.round(z[0], 3))
 
 The first result is approximately `[10.-1591.549j, 10.-159.155j, 10.-15.915j]` in ohms. Use `circuit_fit` for parameter fitting. The sweep function evaluates known parameter sets. [Wrapper and API](../python/chem_rs/impedance.py) · [Comparison tests](../tests/test_impedance.py)
 
+## Normalize and integrate spectra
+
+`chem_rs.spectra` uses NumPy and accepts one signal or a batch sharing the same strictly increasing axis. The sample dimension is last. `normalize_intensity` divides by the largest absolute peak by default. Use `method="area"` and supply `x` to divide by the signed trapezoidal area. A zero normalization scale raises `ValueError`.
+
+`integrate_intensity` accepts a whole spectrum or a window within the sampled axis. It linearly interpolates signal values at window endpoints. For a local background correction, `baseline="linear"` subtracts the line joining the two endpoint values. Area has units of intensity times the supplied axis unit.
+
+```python
+import numpy as np
+from chem_rs import spectra
+
+wavelength_nm = [400, 410, 420]
+signal = [2, 5, 2]
+unit_area = spectra.normalize_intensity(signal, method="area", x=wavelength_nm)
+np.testing.assert_allclose(spectra.integrate_intensity(wavelength_nm, unit_area), 1.0)
+area = spectra.integrate_intensity(wavelength_nm, signal, bounds=(405, 415), baseline="linear")
+np.testing.assert_allclose(area, 7.5)
+```
+
 ## Correct a spectral baseline
 
 ```bash
@@ -324,6 +342,22 @@ print(f"{far.area:.2f} → {near.area:.2f} square angstroms")
 ```
 
 This geometric check gives about 241.53 Å² for the separated pair and 179.16 Å² for the closer pair with the indicated MORFEUS version. Computed areas in a molecular structure depend on its coordinates, radii, probe and surface sampling density. [Wrapper and API](../python/chem_rs/morfeus.py) · [Comparison tests](../tests/test_morfeus.py)
+
+## Convert diffraction peak angles and spacings
+
+`chem_rs.diffraction` applies Bragg's law, `nλ = 2d sin(θ)`, to measured or simulated peak positions. Supply **2θ in degrees** and use the same unit for the wavelength and plane spacing. For example, a wavelength in ångströms gives a spacing in ångströms. The default reflection order is 1. NumPy broadcasting allows one or more wavelengths or peak angles in a call.
+
+```python
+import numpy as np
+from chem_rs import diffraction
+
+angles = np.array([30.0, 60.0])
+spacings = diffraction.d_spacing(angles, wavelength=1.54)
+np.testing.assert_allclose(spacings, [2.9750515, 1.54], atol=1e-7)
+np.testing.assert_allclose(diffraction.two_theta(spacings, wavelength=1.54), angles)
+```
+
+This conversion uses the wavelength and reflection order you supply. Crystal indexing and simulated peak intensities are separate calculations. [IUCr reference](https://dictionary.iucr.org/Bragg%27s_law)
 
 ## Compare a diffraction calculation before and after a hook
 
