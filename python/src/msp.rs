@@ -162,14 +162,27 @@ fn topk_dict<'py>(py: Python<'py>, r: &metrics::TopK) -> PyResult<Bound<'py, PyD
 
 type Items = Vec<Vec<Vec<String>>>;
 
+fn check_alignment(expected: usize, lengths: &[(&str, usize)]) -> PyResult<()> {
+    for &(name, actual) in lengths {
+        if actual != expected {
+            return Err(PyValueError::new_err(format!(
+                "{name} must contain one entry per reference record (expected {expected}, got {actual})"
+            )));
+        }
+    }
+    Ok(())
+}
+
 #[pyfunction]
 fn eval_pp<'py>(py: Python<'py>, gt: Vec<Vec<String>>, preds: Items, ks: Vec<usize>) -> PyResult<Bound<'py, PyDict>> {
+    check_alignment(gt.len(), &[("pp_beams", preds.len())])?;
     let r = py.detach(|| metrics::eval_pp(&gt, &preds, &ks));
     topk_dict(py, &r)
 }
 
 #[pyfunction]
 fn eval_sop<'py>(py: Python<'py>, gt_ops: Vec<Vec<String>>, preds: Items, ks: Vec<usize>) -> PyResult<Bound<'py, PyDict>> {
+    check_alignment(gt_ops.len(), &[("sop_beams", preds.len())])?;
     let r = py.detach(|| metrics::eval_sop(&gt_ops, &preds, &ks));
     topk_dict(py, &r)
 }
@@ -177,6 +190,9 @@ fn eval_sop<'py>(py: Python<'py>, gt_ops: Vec<Vec<String>>, preds: Items, ks: Ve
 #[pyfunction]
 fn eval_msp<'py>(py: Python<'py>, gt_prec: Vec<Vec<String>>, gt_ops: Vec<Vec<String>>, pp_top1: Vec<Vec<String>>, preds: Items,
                  ks: Vec<usize>) -> PyResult<Bound<'py, PyDict>> {
+    check_alignment(gt_prec.len(), &[
+        ("gt_operations", gt_ops.len()), ("pp_top1", pp_top1.len()), ("msp_beams", preds.len()),
+    ])?;
     let r = py.detach(|| metrics::eval_msp(&gt_prec, &gt_ops, &pp_top1, &preds, &ks));
     topk_dict(py, &r)
 }
@@ -188,6 +204,10 @@ fn eval_msp<'py>(py: Python<'py>, gt_prec: Vec<Vec<String>>, gt_ops: Vec<Vec<Str
 fn eval_msp_relaxed(py: Python<'_>, targets: Vec<String>, gt_prec: Vec<Vec<String>>, gt_ops: Vec<Vec<String>>,
                     pp_top1: Vec<Vec<String>>, preds: Items, ks: Vec<usize>, pp: (String, f64), op: (String, f64))
                     -> PyResult<(Vec<f64>, f64)> {
+    check_alignment(gt_prec.len(), &[
+        ("targets", targets.len()), ("gt_operations", gt_ops.len()), ("pp_top1", pp_top1.len()),
+        ("msp_beams", preds.len()),
+    ])?;
     let ppc = match pp.0.as_str() {
         "exact" => metrics::PpCriterion::Exact,
         "set_f1" => metrics::PpCriterion::SetF1(pp.1),

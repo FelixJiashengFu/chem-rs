@@ -3,6 +3,8 @@ name = "chem-rs-lgpl-py"
 version.workspace = true
 authors.workspace = true
 edition.workspace = true
+repository.workspace = true
+rust-version.workspace = true
 license = "LGPL-2.1-only"
 publish = false
 

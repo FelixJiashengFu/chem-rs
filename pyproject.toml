@@ -1,5 +1,5 @@
 [build-system]
-requires = ["maturin>=1.7,<2"]
+requires = ["maturin>=1.9,<2"]
 build-backend = "maturin"
 
 [project]
@@ -7,10 +7,16 @@ name = "chem-rs"
 version = "0.1.0"
 description = "Rust (PyO3) acceleration for the Python chemistry stack"
 readme = "README.md"
-license = "MIT AND Apache-2.0 AND BSD-3-Clause"
+license = "MIT AND Apache-2.0 AND BSD-3-Clause AND ISC AND PSF-2.0"
+license-files = ["LICENSE-APACHE", "LICENSE-MIT", "THIRD_PARTY_NOTICES.md", "licenses/*.txt"]
 authors = [{ name = "Fe (@FelixJiashengFu)" }]
 requires-python = ">=3.10"
 dependencies = ["numpy>=1.24"]
+
+[project.urls]
+Repository = "https://github.com/FelixJiashengFu/chem-rs"
+Documentation = "https://github.com/FelixJiashengFu/chem-rs/blob/main/docs/USER-GUIDE.md"
+Issues = "https://github.com/FelixJiashengFu/chem-rs/issues"
 
 [project.optional-dependencies]
 # chem_rs.msp.Planner.from_pretrained (the MSP-LLM adapters; needs a CUDA GPU)

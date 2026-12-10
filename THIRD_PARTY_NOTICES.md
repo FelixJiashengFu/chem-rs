@@ -33,9 +33,9 @@ the code it ports; the original copyright notices are reproduced here.
 | `copyleft/gpl/crates/cr-rampy`, `chem_rs_gpl.rampy` (package `chem-rs-gpl`) | RamPy 0.6.4 (`baseline.py`, `filters.py`) | © Charles Le Losq and contributors | GPL-2.0 |
 | `cr-numpy`, `cr-chemotools`, `cr-pyteomics`, `cr-pymbar` | NumPy pairwise summation, CPython `sum()` compensation | © NumPy Developers; © Python Software Foundation | BSD-3-Clause; PSF-2.0 |
 
-**MSP-LLM (`cr-msp`, `chem_rs.msp`).** Not a port. The MSP-LLM repository (Noh et al., "MSP-LLM", arXiv 2602.07543,
-NeurIPS 2026) carries no licence, so no code from it is included. `cr-msp` is written from the paper and from the
-released data formats: the prompt texts are reproduced only so that the published adapters receive the input they
+**MSP-LLM (`cr-msp`, `chem_rs.msp`).** The implementation follows the paper by Noh et al. and the
+released data formats. The upstream code is excluded. [arXiv:2602.07543](https://arxiv.org/abs/2602.07543)
+For the optional model backend, the prompt texts are reproduced only so that the published adapters receive the input they
 were trained on; the material-group rule follows the paper's description (after ElemwiseRetro, Kim et al.);
 the metrics follow the paper's definitions. The adapters
 (`HeewoongNoh/Llama-3.1-8B-MSP-LLM-adapters`) are not distributed with chem-rs; `chem_rs.msp.Planner` downloads them
@@ -44,9 +44,15 @@ Llama 3.1 Community License Agreement (© Meta Platforms, Inc.) and its Acceptab
 the Hugging Face Hub. Built with Llama. The MSP-LLM data derive from the text-mined solid-state synthesis dataset of
 Kononova et al., Scientific Data 6, 203 (2019), released under CC BY 4.0; chem-rs ships none of it.
 
-The full text of the Apache-2.0 licence is in `LICENSE-APACHE`; MIT in `LICENSE-MIT`; LGPL-2.1 in `copyleft/LICENSE`; GPL-2.0 in `copyleft/gpl/LICENSE`. The copyleft packages are separate distributions: the `chem-rs` wheel contains none of their code. ISC terms: permission to use, copy, modify and distribute with or without fee is granted, provided the copyright notice and this permission notice appear in all copies. BSD-3-Clause terms: redistribution
-and use in source and binary forms, with or without modification, are permitted provided that (1) redistributions of
-source code retain the copyright notice, this list of conditions and the disclaimer; (2) redistributions in binary form
-reproduce them in the documentation; (3) neither the name of the copyright holder nor the names of its contributors may
-be used to endorse or promote derived products without specific prior written permission. THE SOFTWARE IS PROVIDED
-"AS IS", WITHOUT WARRANTY OF ANY KIND.
+The project licence texts are [Apache-2.0](LICENSE-APACHE) and [MIT](LICENSE-MIT).
+The following upstream licence texts accompany the main distribution.
+
+- [CPython](licenses/CPython.txt)
+- [matminer](licenses/matminer.txt)
+- [molmass](licenses/molmass.txt)
+- [NetworkX](licenses/NetworkX.txt)
+- [NumPy](licenses/NumPy.txt)
+- [xyz2graph](licenses/xyz2graph.txt)
+
+The separate copyleft distributions include their own licence texts, [LGPL-2.1](copyleft/LICENSE)
+and [GPL-2.0](copyleft/gpl/LICENSE).

@@ -19,9 +19,12 @@ impl Solver {
         Solver { n: band.main.len(), lam, s2: band.sup2.to_vec(), s1: band.sup1.to_vec(), m: band.main.to_vec() }
     }
 
-    /// Solve `(lam DtD + diag(w)) z = w x`; None if not positive definite.
+    /// Solve `(lam DtD + diag(w)) z = w x`; None for dimension mismatches or a failed factorization.
     pub fn solve(&self, x: &[f64], w: &[f64]) -> Option<Vec<f64>> {
         let n = self.n;
+        if x.len() != n || w.len() != n || self.s1.len() != n || self.s2.len() != n {
+            return None;
+        }
         // a0[j] = A[j][j], a1[j] = A[j][j+1], a2[j] = A[j][j+2]
         let mut a0: Vec<f64> = (0..n).map(|j| self.lam * self.m[j] + w[j]).collect();
         let mut a1: Vec<f64> = (0..n).map(|j| if j + 1 < n { self.lam * self.s1[j + 1] } else { 0.0 }).collect();
@@ -29,7 +32,7 @@ impl Solver {
         // dpbtf2, upper: U^T U
         for j in 0..n {
             let ajj = a0[j];
-            if ajj <= 0.0 || ajj.is_nan() { return None; }
+            if ajj <= 0.0 || !ajj.is_finite() { return None; }
             let ajj = ajj.sqrt();
             a0[j] = ajj;
             let kn = 2.min(n - 1 - j);

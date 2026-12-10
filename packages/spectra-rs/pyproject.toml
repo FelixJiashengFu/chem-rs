@@ -1,5 +1,5 @@
 [build-system]
-requires = ["hatchling>=1.24"]
+requires = ["hatchling>=1.26"]
 build-backend = "hatchling.build"
 
 [project]
@@ -8,9 +8,15 @@ version = "0.1.0"
 description = "Rust acceleration for spectroscopy and mass spectrometry: matchms, nmrsim, Pyteomics, chemotools, impedance.py, MS-Numpress/pymzML"
 readme = "README.md"
 license = "MIT OR Apache-2.0"
+license-files = ["LICENSE-MIT", "LICENSE-APACHE"]
 authors = [{ name = "Fe (@FelixJiashengFu)" }]
 requires-python = ">=3.10"
 dependencies = ["chem-rs==0.1.0"]
+
+[project.urls]
+Repository = "https://github.com/FelixJiashengFu/chem-rs"
+Documentation = "https://github.com/FelixJiashengFu/chem-rs/tree/main/packages/spectra-rs"
+Issues = "https://github.com/FelixJiashengFu/chem-rs/issues"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/spectra_rs"]

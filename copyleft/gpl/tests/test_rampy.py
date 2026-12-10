@@ -43,6 +43,17 @@ def test_arpls(n, seed, lam, ratio):
     close(rr.arPLS_baseline(y, lam, ratio), bl.arPLS_baseline(y, lam, ratio), y)
 
 
+@pytest.mark.parametrize("y", [np.zeros(32), np.full(32, 2.5), np.array([1.0, 2.0])])
+def test_arpls_short_or_flat_signal(y):
+    np.testing.assert_array_equal(rr.arPLS_baseline(y, 1e5, 0.01), y)
+
+
+@pytest.mark.parametrize("ratio", [0.0, -1.0, np.nan, np.inf])
+def test_arpls_rejects_invalid_convergence_threshold(ratio):
+    with pytest.raises(ValueError, match="finite and positive"):
+        rr.arPLS_baseline(np.arange(10), 1e5, ratio)
+
+
 @pytest.mark.parametrize("n,seed", CASES[4:])
 @pytest.mark.parametrize("niter,lam,eta,ratio", [(100, 1e5, 0.5, 0.001), (20, 1e3, 0.2, 0.01), (50, 1e6, 0.8, 1e-4)])
 def test_drpls(n, seed, niter, lam, eta, ratio):
@@ -70,6 +81,25 @@ def test_singular_falls_back():
         warnings.simplefilter("ignore")
         a, b = rr.whittaker(y, weights=w), fl.whittaker(y, weights=w)
     np.testing.assert_array_equal(np.isnan(a), np.isnan(b))
+
+
+def test_whittaker_preserves_complex_signal():
+    _, y = spec(40, 3)
+    y = y + 1j * y[::-1]
+    close(rr.whittaker(y), fl.whittaker(y), y)
+
+
+def test_install_updates_public_module_aliases():
+    names = ("als_baseline", "arPLS_baseline", "drPLS_baseline", "whittaker")
+    originals = {name: getattr(rampy, name) for name in names}
+    rr.install()
+    try:
+        for name in names:
+            assert getattr(rampy, name) is getattr(rr, name)
+    finally:
+        rr.uninstall()
+    for name in names:
+        assert getattr(rampy, name) is originals[name]
 
 
 @pytest.mark.parametrize("method,kw", [("als", {}), ("arPLS", {}), ("drPLS", {}), ("whittaker", {}),

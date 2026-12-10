@@ -37,7 +37,7 @@ pub struct Neighbors {
 fn inv3(m: &[[f64; 3]; 3]) -> Option<[[f64; 3]; 3]> {
     let det = m[0][0] * (m[1][1] * m[2][2] - m[1][2] * m[2][1]) - m[0][1] * (m[1][0] * m[2][2] - m[1][2] * m[2][0])
         + m[0][2] * (m[1][0] * m[2][1] - m[1][1] * m[2][0]);
-    if det.abs() < 1e-12 { return None; }
+    if !det.is_finite() || det.abs() < 1e-12 { return None; }
     let c = |r1: usize, c1: usize, r2: usize, c2: usize| m[r1][c1] * m[r2][c2] - m[r1][c2] * m[r2][c1];
     Some([
         [c(1, 1, 2, 2) / det, -c(0, 1, 2, 2) / det, c(0, 1, 1, 2) / det],
@@ -51,6 +51,14 @@ fn inv3(m: &[[f64; 3]; 3]) -> Option<[[f64; 3]; 3]> {
 /// direction without a usable cell (the caller falls back to ASE).
 pub fn neighbors(pos: &[[f64; 3]], cell: &[[f64; 3]; 3], pbc: [bool; 3], cut: f64) -> Option<Neighbors> {
     let n = pos.len();
+    if !cut.is_finite() || cut <= 0.0
+        || pos.iter().chain(cell).flatten().any(|x| !x.is_finite())
+    {
+        return None;
+    }
+    if n == 0 {
+        return Some(Neighbors { start: vec![0], idx: vec![], d: vec![], r: vec![] });
+    }
     let any_pbc = pbc.iter().any(|&p| p);
     let mut wpos = pos.to_vec();
     let mut nimg = [0i64; 3];
@@ -90,9 +98,14 @@ pub fn neighbors(pos: &[[f64; 3]], cell: &[[f64; 3]; 3], pbc: [bool; 3], cut: f6
     let mut lo = [f64::INFINITY; 3];
     let mut hi = [f64::NEG_INFINITY; 3];
     for p in &wpos { for k in 0..3 { lo[k] = lo[k].min(p[k] - cut); hi[k] = hi[k].max(p[k] + cut); } }
-    if n == 0 { return Some(Neighbors { start: vec![0], idx: vec![], d: vec![], r: vec![] }); }
     let h = cut.max(1e-3);
-    let dims = [0, 1, 2].map(|k| (((hi[k] - lo[k]) / h).floor() as usize).clamp(1, 1 << 10));
+    let mut dims = [0, 1, 2].map(|k| (((hi[k] - lo[k]) / h).floor() as usize).clamp(1, 1 << 10));
+    // Sparse geometries can span a large box with few atoms. Merge bins
+    // along the largest axis to keep storage proportional to the input.
+    while dims.iter().product::<usize>() > n.saturating_mul(4) {
+        let axis = (0..3).max_by_key(|&axis| dims[axis]).unwrap();
+        dims[axis] /= 2;
+    }
     let hk = [0, 1, 2].map(|k| (hi[k] - lo[k]) / dims[k] as f64);
     let key = |p: &[f64; 3]| -> Option<[usize; 3]> {
         let mut c = [0usize; 3];

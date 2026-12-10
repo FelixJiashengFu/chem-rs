@@ -1,17 +1,25 @@
 use numpy::{PyArray1, PyArray2, PyReadonlyArray2, PyReadonlyArray1, IntoPyArray};
+use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
+use super::xyz_rows;
 
-fn rows(a: &PyReadonlyArray2<f64>) -> Vec<[f64; 3]> {
-    let v = a.as_array();
-    (0..v.shape()[0]).map(|i| [v[[i, 0]], v[[i, 1]], v[[i, 2]]]).collect()
+fn coordinates_and_radii(coords: &PyReadonlyArray2<f64>, radii: &PyReadonlyArray1<f64>) -> PyResult<(Vec<[f64; 3]>, Vec<f64>)> {
+    let coords = xyz_rows(coords)?;
+    let radii = radii.as_slice()?.to_vec();
+    if coords.len() != radii.len() {
+        return Err(PyValueError::new_err("expected one radius per coordinate"));
+    }
+    Ok((coords, radii))
 }
 
 #[pyfunction]
 fn sasa_occluded<'py>(py: Python<'py>, coords: PyReadonlyArray2<f64>, radii: PyReadonlyArray1<f64>, points: Vec<PyReadonlyArray2<'py, f64>>)
                       -> PyResult<Vec<Bound<'py, PyArray1<bool>>>> {
-    let c = rows(&coords);
-    let r = radii.as_slice()?.to_vec();
-    let p: Vec<Vec<[f64; 3]>> = points.iter().map(rows).collect();
+    let (c, r) = coordinates_and_radii(&coords, &radii)?;
+    if points.len() != c.len() {
+        return Err(PyValueError::new_err("expected one surface point array per coordinate"));
+    }
+    let p: Vec<_> = points.iter().map(xyz_rows).collect::<PyResult<_>>()?;
     let m = py.detach(|| cr_morfeus::sasa_occluded(&c, &r, &p));
     Ok(m.into_iter().map(|v| v.into_pyarray(py)).collect())
 }
@@ -19,8 +27,8 @@ fn sasa_occluded<'py>(py: Python<'py>, coords: PyReadonlyArray2<f64>, radii: PyR
 #[pyfunction]
 fn buried_mask<'py>(py: Python<'py>, points: PyReadonlyArray2<f64>, coords: PyReadonlyArray2<f64>, radii: PyReadonlyArray1<f64>, sphere_radius: f64)
                     -> PyResult<Bound<'py, PyArray1<bool>>> {
-    let (p, c) = (rows(&points), rows(&coords));
-    let r = radii.as_slice()?.to_vec();
+    let p = xyz_rows(&points)?;
+    let (c, r) = coordinates_and_radii(&coords, &radii)?;
     Ok(py.detach(|| cr_morfeus::buried_mask(&p, &c, &r, sphere_radius)).into_pyarray(py))
 }
 
@@ -28,9 +36,11 @@ fn buried_mask<'py>(py: Python<'py>, points: PyReadonlyArray2<f64>, coords: PyRe
 #[pyfunction]
 fn sasa_full<'py>(py: Python<'py>, coords: PyReadonlyArray2<f64>, radii: PyReadonlyArray1<f64>, units: Vec<PyReadonlyArray2<'py, f64>>)
                   -> PyResult<Vec<(Bound<'py, PyArray2<f64>>, Bound<'py, PyArray1<bool>>, usize, (f64, f64, f64))>> {
-    let c = rows(&coords);
-    let r = radii.as_slice()?.to_vec();
-    let u: Vec<Vec<[f64; 3]>> = units.iter().map(rows).collect();
+    let (c, r) = coordinates_and_radii(&coords, &radii)?;
+    if units.len() != c.len() {
+        return Err(PyValueError::new_err("expected one unit-sphere point array per coordinate"));
+    }
+    let u: Vec<_> = units.iter().map(xyz_rows).collect::<PyResult<_>>()?;
     let refs: Vec<&[[f64; 3]]> = u.iter().map(|v| v.as_slice()).collect();
     let res = py.detach(|| cr_morfeus::sasa_full(&c, &r, &refs));
     Ok(res.into_iter().map(|a| {
@@ -45,8 +55,7 @@ fn sasa_full<'py>(py: Python<'py>, coords: PyReadonlyArray2<f64>, radii: PyReado
 #[pyfunction]
 fn buried_grid<'py>(py: Python<'py>, r: f64, n: usize, center: (f64, f64, f64), coords: PyReadonlyArray2<f64>, radii: PyReadonlyArray1<f64>)
                     -> PyResult<(Bound<'py, PyArray2<f64>>, Bound<'py, PyArray1<bool>>)> {
-    let c = rows(&coords);
-    let rr = radii.as_slice()?.to_vec();
+    let (c, rr) = coordinates_and_radii(&coords, &radii)?;
     let (pts, mask) = py.detach(|| {
         let p = cr_morfeus::projection_grid(r, n, [center.0, center.1, center.2]);
         let m = cr_morfeus::buried_mask(&p, &c, &rr, r);
@@ -59,23 +68,26 @@ fn buried_grid<'py>(py: Python<'py>, r: f64, n: usize, center: (f64, f64, f64), 
 
 #[pyfunction]
 fn cone_search(py: Python<'_>, betas: PyReadonlyArray1<f64>, normals: PyReadonlyArray2<f64>, upper: f64, fma: bool, given: PyReadonlyArray2<f64>)
-    -> (u32, u8, Vec<usize>, f64, Vec<usize>, Vec<usize>, Vec<[usize; 3]>) {
+    -> PyResult<(u32, u8, Vec<usize>, f64, Vec<usize>, Vec<usize>, Vec<[usize; 3]>)> {
     let b = betas.as_array().to_vec();
-    let nm = rows(&normals);
+    let nm = xyz_rows(&normals)?;
     let g = given.as_array();
+    if nm.len() != b.len() || g.ncols() != 11 {
+        return Err(PyValueError::new_err("expected one normal per beta angle and an (n, 11) cone table"));
+    }
     let gv: Vec<([usize; 3], [(f64, [f64; 3]); 2])> = (0..g.shape()[0]).map(|i| {
         let r = g.row(i);
         ([r[0] as usize, r[1] as usize, r[2] as usize],
          [(r[3], [r[4], r[5], r[6]]), (r[7], [r[8], r[9], r[10]])])
     }).collect();
     let r = py.detach(|| cr_morfeus::cone::cone_search(&b, &nm, upper, fma, &gv));
-    (r.fragile, r.stage, r.tangent, r.angle, r.kept, r.max2, r.need)
+    Ok((r.fragile, r.stage, r.tangent, r.angle, r.kept, r.max2, r.need))
 }
 
 #[pyfunction]
 fn solid_mask<'py>(py: Python<'py>, points: PyReadonlyArray2<f64>, normals: PyReadonlyArray2<f64>, tans: Vec<f64>,
                    dists: PyReadonlyArray2<'py, f64>) -> PyResult<Bound<'py, PyArray1<bool>>> {
-    let (p, m) = (rows(&points), rows(&normals));
+    let (p, m) = (xyz_rows(&points)?, xyz_rows(&normals)?);
     let d = dists.as_array();
     if d.shape() != [m.len(), p.len()] || tans.len() != m.len() {
         return Err(pyo3::exceptions::PyValueError::new_err("shape mismatch"));

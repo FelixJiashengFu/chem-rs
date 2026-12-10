@@ -192,9 +192,13 @@ def evaluate(records, pp=None, sop=None, msp=None, pp_top1=None, ks=KS) -> dict:
     """Score released-format beams against dataset records.
 
     ``pp``, ``sop`` and ``msp`` are lists of beams (see
-    :func:`load_predictions`). The MSP stage needs the precursors it was
-    conditioned on: ``pp_top1``, or the first PP candidates if ``pp`` is given.
+    :func:`load_predictions`), one beam per record in the same order. An
+    empty beam indicates a missing prediction for that record. The MSP stage
+    needs the precursors it was conditioned on: ``pp_top1``, or the first PP
+    candidates if ``pp`` is given.
     """
+    records = list(records)
+    ks = tuple(ks)
     gt_prec = [list(r["precursors"]) for r in records]
     gt_ops = [list(r["synthesis_operation"]) for r in records]
     out = {}
@@ -340,6 +344,7 @@ def split_records(records, by: str = "chemical_system", frac_valid: float = 0.1,
                   seed: int = 42):
     """(train, valid, test) with no group on two sides. ``by`` is "formula"
     (the paper's target-disjoint Split 2), "reduced" or "chemical_system"."""
+    records = list(records)
     part = group_split(group_keys([_target(r) for r in records], by), frac_valid, frac_test, seed)
     return tuple([r for r, p in zip(records, part) if p == i] for i in range(3))
 

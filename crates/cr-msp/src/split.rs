@@ -4,7 +4,7 @@
 //!
 //! [`group_split`] assigns whole groups to train/valid/test with a seeded
 //! shuffle; the group of a record can be its formula string (the paper's
-//! Split 2), its reduced formula, its chemical system or its source DOI.
+//! Split 2), its reduced formula or its chemical system.
 //! [`audit`] measures, for every test target, how close the nearest training
 //! target is.
 use crate::formula::Composition;

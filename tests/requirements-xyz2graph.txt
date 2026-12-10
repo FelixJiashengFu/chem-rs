@@ -1,0 +1,2 @@
+# Install separately from requirements-parity.txt.
+xyz2graph==3.5.1

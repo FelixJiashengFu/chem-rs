@@ -4,5 +4,7 @@ description = "Banded solvers for RamPy's Whittaker-type baselines (ALS, arPLS, 
 version.workspace = true
 authors.workspace = true
 edition.workspace = true
+repository.workspace = true
+rust-version.workspace = true
 license = "GPL-2.0-only"
 publish = false

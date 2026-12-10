@@ -12,6 +12,9 @@ authors = [{ name = "Fe (@FelixJiashengFu)" }]
 requires-python = ">=3.10"
 dependencies = ["numpy>=1.24"]
 
+[project.optional-dependencies]
+rampy = ["rampy~=0.6.4"]
+
 [tool.maturin]
 manifest-path = "python/Cargo.toml"
 python-source = "python"

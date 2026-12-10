@@ -85,6 +85,7 @@ fn rdiv(x: f64, z: C) -> C { cdiv(C::new(x, 0.0), z) }
 
 /// Impedance of element `code` with parameters `p` at frequency `f`.
 pub fn element(code: u8, p: &[f64], f: f64) -> Option<C> {
+    if p.len() != *NPARAMS.get(code as usize)? { return None; }
     let w = TWO_PI * f;
     Some(match code {
         0 => C::new(p[0], 0.0),
@@ -125,7 +126,8 @@ pub fn evaluate(prog: &[Op], params: &[f64], f: &[f64]) -> Option<Vec<C>> {
     for op in prog {
         match op {
             Op::Elem(code, slots) => {
-                let p: Vec<f64> = slots.iter().map(|s| match s { Ok(i) => params[*i], Err(c) => *c }).collect();
+                let p: Vec<f64> = slots.iter().map(|s| match s { Ok(i) => params.get(*i).copied(), Err(c) => Some(*c) })
+                    .collect::<Option<_>>()?;
                 if p.len() != *NPARAMS.get(*code as usize)? { return None; }
                 let mut v = Vec::with_capacity(f.len());
                 for &x in f { v.push(element(*code, &p, x)?); }
